@@ -10,15 +10,23 @@ Flap Shield is a privacy-preserving Direct Launch system built for **Flap Pool L
 
 ---
 
+## Live Cryptography & Web3 Integration
+
+| Client-Side `keccak256` & 32-Byte Salt (`localStorage`) | MetaMask (`ethers.js v6`) & BSC Testnet Config |
+| :---: | :---: |
+| ![Real keccak256 Sealed Commit](docs/assets/03-commit-keccak.png) | ![MetaMask and On-Chain Config](docs/assets/04-metamask-config.png) |
+
+---
+
 ## Core Architecture
 
 | Component | Path | Responsibility |
 | :--- | :--- | :--- |
 | **Flap Hub Interfaces (`pl-v1`)** | `src/flap/ILaunchVaultSpec.sol`, `src/flap/IPortal.sol` | Canonical `ILaunchVault`, `IDirectLaunchVaultFactory`, and `IPortal.launchTaxTokenV2(...)` definitions. |
-| **Private Commit Launcher** | `src/privacy/PrivateCommitLauncher.sol` | Uniform fixed-deposit sealed bidding, local-salt reveal with instant surplus refund, and direct `launchTaxTokenV2` finalization. |
+| **Private Commit Launcher** | `src/privacy/PrivateCommitLauncher.sol` | Uniform fixed-deposit sealed bidding, local-salt reveal with instant surplus refund, `refundFailedLaunch()` safety guard (3-day grace period), and direct `launchTaxTokenV2` finalization. |
 | **Private Share Vault** | `src/privacy/PrivateShareVault.sol` | `pl-v1` tax vault using balance-delta accounting (`balance - lastTrackedBalance`) and on-demand Merkle-proof revenue claims with zero public holder list on-chain. |
 | **Vault Factory (`onlyHub`)** | `src/privacy/PrivateShareVaultFactory.sol` | Hub-gated factory exposing `specVersion()`, `vaultDataSchema()`, `tokenCreationPolicies()`, and `newVault(...)`. |
-| **End-to-End Test Suite** | `test/privacy/PrivateLaunch.t.sol` | Full lifecycle test (`Commit -> Reveal -> Hub Launch -> Tax Inflow -> Merkle Claim`) plus security revert checks. |
+| **End-to-End Test Suite (7 Tests)** | `test/privacy/PrivateLaunch.t.sol` | Full lifecycle (`Commit -> Reveal -> Hub Launch -> Tax Inflow -> Merkle Claim`), incremental tax waves, double-claim revert, failed launch / creator abandonment refunds, `ONLY_HUB`, and `INVALID_MERKLE_PROOF`. |
 
 ---
 
@@ -26,7 +34,7 @@ Flap Shield is a privacy-preserving Direct Launch system built for **Flap Pool L
 
 1. **Commit (Sealed)** — Participants deposit a uniform fixed amount (`0.10 BNB`) alongside `keccak256(bidAmount, salt, sender)`. Real bid sizes stay hidden on-chain during the raise window.
 2. **Reveal (Verified)** — During the reveal window, bidders submit `(bidAmount, salt)`. The contract verifies the hash and immediately refunds `fixedDeposit - bidAmount`.
-3. **Launch Flap Pool (`pl-v1`)** — Once the graduation floor is met, `finalizeLaunch(...)` anchors the 32-byte Merkle root and calls `IPortal(hub).launchTaxTokenV2(...)` to deploy the Flap V2 pool and `PrivateShareVault`.
+3. **Launch Flap Pool (`pl-v1`)** — Once the graduation floor is met, `finalizeLaunch(...)` anchors the 32-byte Merkle root and calls `IPortal(hub).launchTaxTokenV2(...)` to deploy the Flap V2 pool and `PrivateShareVault`. If the floor is missed or the creator abandons past the 3-day grace period, `refundFailedLaunch()` returns 100% of remaining funds.
 4. **Private Claim** — Post-launch trading tax flows into `PrivateShareVault`. Holders prove their allocation weight via a Merkle proof and claim their proportional share on demand.
 
 ---
@@ -40,7 +48,7 @@ Flap Shield is a privacy-preserving Direct Launch system built for **Flap Pool L
 
 ## Verification & CI
 
-All contracts compile with Solc `0.8.24` (`via_ir = true`, optimizer enabled) and pass end-to-end Foundry tests automatically on GitHub Actions.
+All contracts compile with Solc `0.8.24` (`via_ir = true`, optimizer enabled) and pass all **7 Foundry E2E & security tests** automatically on GitHub Actions.
 
 ![Foundry CI Passing](docs/assets/02-foundry-ci.png)
 
