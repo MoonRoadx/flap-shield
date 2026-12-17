@@ -16,12 +16,12 @@ interface Vm {
 contract PrivateLaunchTest {
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
-    address hub = address(0xH0B);
-    address guardian = address(0x60A2);
-    address creator = address(0xC2EA);
+    address hub = address(0x1001);
+    address guardian = address(0x1002);
+    address creator = address(0x1003);
     address alice = address(0xA11CE);
     address bob = address(0xB0B);
-    address fakeToken = address(0x70CE);
+    address fakeToken = address(0x1004);
 
     PrivateShareVaultFactory vaultFactory;
     PrivateCommitLauncherFactory launcherFactory;
