@@ -1,125 +1,99 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-interface IERC20Minimal {
-    function balanceOf(address account) external view returns (uint256);
-    function transfer(address to, uint256 value) external returns (bool);
-}
+import {ILaunchVault} from "../flap/ILaunchVaultSpec.sol";
 
-contract PrivateShareVault {
-    address public immutable quoteToken;
-    address public immutable creator;
+contract PrivateShareVault is ILaunchVault {
+    address public immutable override token;
+    address public immutable override quoteToken;
     bytes32 public immutable merkleRoot;
     uint256 public immutable totalShares;
 
-    uint256 public accountedQuote;
-    uint256 public totalReceived;
-    mapping(address => uint256) public claimed;
+    uint256 public override totalAccountedQuote;
+    uint256 public lastTrackedBalance;
+    uint256 public accQuotePerShare;
+    mapping(address => uint256) public claimedAmount;
 
-    event RevenueSynced(uint256 added, uint256 newTotalReceived);
-    event RevenueClaimed(address indexed account, uint256 shareAmount, uint256 payout);
+    uint256 private constant PRECISION = 1e18;
+    bool private locked;
 
-    error InvalidProof();
-    error NothingToClaim();
-    error TransferFailed();
+    event TaxSynced(uint256 delta, uint256 totalAccounted);
+    event RevenueClaimed(address indexed claimant, uint256 shareWeight, uint256 amount);
+
+    modifier nonReentrant() {
+        require(!locked, "REENTRANT");
+        locked = true;
+        _;
+        locked = false;
+    }
 
     constructor(
+        address _token,
         address _quoteToken,
-        address _creator,
         bytes32 _merkleRoot,
         uint256 _totalShares
     ) {
+        require(_token != address(0), "ZERO_TOKEN");
+        require(_merkleRoot != bytes32(0), "ZERO_ROOT");
+        require(_totalShares > 0, "ZERO_SHARES");
+        token = _token;
         quoteToken = _quoteToken;
-        creator = _creator;
         merkleRoot = _merkleRoot;
         totalShares = _totalShares;
     }
 
-    receive() external payable {
-        _sync();
+    receive() external payable {}
+
+    function specVersion() external pure override returns (string memory) {
+        return "pl-v1";
     }
 
-    function sync() external {
-        _sync();
-    }
-
-    function _sync() internal {
-        uint256 bal = quoteToken == address(0)
-            ? address(this).balance
-            : IERC20Minimal(quoteToken).balanceOf(address(this));
-
-        if (bal > accountedQuote) {
-            uint256 delta = bal - accountedQuote;
-            totalReceived += delta;
-            accountedQuote = bal;
-            emit RevenueSynced(delta, totalReceived);
+    function sync() public {
+        uint256 bal = address(this).balance;
+        if (bal > lastTrackedBalance) {
+            uint256 delta = bal - lastTrackedBalance;
+            totalAccountedQuote += delta;
+            accQuotePerShare += (delta * PRECISION) / totalShares;
+            lastTrackedBalance = bal;
+            emit TaxSynced(delta, totalAccountedQuote);
         }
     }
 
-    function claim(uint256 shareAmount, bytes32[] calldata proof) external {
-        _sync();
+    function claim(uint256 shareWeight, bytes32[] calldata proof) external nonReentrant {
+        require(shareWeight > 0, "ZERO_WEIGHT");
+        bytes32 leaf = keccak256(abi.encodePacked(msg.sender, shareWeight));
+        require(_verifyProof(proof, merkleRoot, leaf), "INVALID_MERKLE_PROOF");
 
-        bytes32 leaf = keccak256(abi.encodePacked(msg.sender, shareAmount));
-        if (!_verify(proof, merkleRoot, leaf)) revert InvalidProof();
+        sync();
 
-        uint256 entitled = (totalReceived * shareAmount) / totalShares;
-        uint256 alreadyClaimed = claimed[msg.sender];
-        if (entitled <= alreadyClaimed) revert NothingToClaim();
+        uint256 entitled = (shareWeight * accQuotePerShare) / PRECISION;
+        uint256 alreadyClaimed = claimedAmount[msg.sender];
+        require(entitled > alreadyClaimed, "NOTHING_TO_CLAIM");
 
         uint256 payout = entitled - alreadyClaimed;
-        claimed[msg.sender] = entitled;
-        accountedQuote -= payout;
+        claimedAmount[msg.sender] = entitled;
 
-        _payout(msg.sender, payout);
-        emit RevenueClaimed(msg.sender, shareAmount, payout);
+        (bool ok, ) = msg.sender.call{value: payout}("");
+        require(ok, "TRANSFER_FAILED");
+
+        lastTrackedBalance = address(this).balance;
+        emit RevenueClaimed(msg.sender, shareWeight, payout);
     }
 
-    function claimable(address account, uint256 shareAmount) external view returns (uint256) {
-        uint256 bal = quoteToken == address(0)
-            ? address(this).balance
-            : IERC20Minimal(quoteToken).balanceOf(address(this));
-        uint256 pending = bal > accountedQuote ? bal - accountedQuote : 0;
-        uint256 effectiveTotal = totalReceived + pending;
-
-        uint256 entitled = (effectiveTotal * shareAmount) / totalShares;
-        if (entitled <= claimed[account]) return 0;
-        return entitled - claimed[account];
-    }
-
-    function description() external pure returns (string memory) {
-        return string(
-            abi.encodePacked(
-                "Flap Shield PrivateShareVault (pl-v1): 100% of vault quote revenue is distributed ",
-                "pro-rata to sealed-launch participants via off-chain Merkle proofs. ",
-                "No dev fee or hidden commission."
-            )
-        );
-    }
-
-    function _payout(address to, uint256 amount) internal {
-        if (quoteToken == address(0)) {
-            (bool ok, ) = to.call{value: amount}("");
-            if (!ok) revert TransferFailed();
-        } else {
-            bool ok = IERC20Minimal(quoteToken).transfer(to, amount);
-            if (!ok) revert TransferFailed();
-        }
-    }
-
-    function _verify(
+    function _verifyProof(
         bytes32[] calldata proof,
         bytes32 root,
         bytes32 leaf
     ) internal pure returns (bool) {
-        bytes32 computedHash = leaf;
+        bytes32 computed = leaf;
         for (uint256 i = 0; i < proof.length; i++) {
-            bytes32 proofElement = proof[i];
-            if (computedHash <= proofElement) {
-                computedHash = keccak256(abi.encodePacked(computedHash, proofElement));
+            bytes32 el = proof[i];
+            if (computed <= el) {
+                computed = keccak256(abi.encodePacked(computed, el));
             } else {
-                computedHash = keccak256(abi.encodePacked(proofElement, computedHash));
+                computed = keccak256(abi.encodePacked(el, computed));
             }
         }
-        return computedHash == root;
+        return computed == root;
     }
 }

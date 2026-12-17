@@ -1,129 +1,120 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-contract PrivateCommitLauncher {
-    enum Phase {
-        COMMIT_OPEN,
-        REVEAL_OPEN,
-        LAUNCHED,
-        REFUNDED
-    }
+import {IPortal, LaunchTaxTokenV2Params} from "../flap/IPortal.sol";
 
-    address public immutable creator;
+contract PrivateCommitLauncher {
     address public immutable hub;
     address public immutable vaultFactory;
+    address public immutable creator;
     uint256 public immutable fixedDeposit;
-    uint256 public immutable minRaise;
-    uint256 public immutable commitDeadline;
-    uint256 public immutable revealDeadline;
+    uint256 public immutable commitEnd;
+    uint256 public immutable revealEnd;
+    uint256 public immutable graduationFloor;
 
-    Phase public phase;
-    uint256 public totalCommitments;
+    uint256 public commitCount;
     uint256 public totalRevealed;
-    bytes32 public merkleRoot;
+    bool public launched;
+    bytes32 public anchoredMerkleRoot;
     address public launchedToken;
+    address public launchedVault;
 
     mapping(address => bytes32) public commitments;
-    mapping(address => bool) public hasRevealed;
+    mapping(address => bool) public revealed;
     mapping(address => uint256) public revealedBids;
 
-    event Committed(address indexed bidder, bytes32 commitment);
-    event Revealed(address indexed bidder, uint256 bidAmount, uint256 refund);
-    event Launched(address indexed token, uint256 totalRaised, bytes32 merkleRoot);
-    event RefundClaimed(address indexed bidder, uint256 amount);
-
-    error WrongPhase();
-    error InvalidDeposit();
-    error AlreadyCommitted();
-    error NoCommitment();
-    error AlreadyRevealed();
-    error InvalidReveal();
-    error BidTooHigh();
-    error RaiseNotMet();
-    error TransferFailed();
+    event BidCommitted(address indexed bidder, bytes32 commitHash);
+    event BidRevealed(address indexed bidder, uint256 bidAmount, uint256 refundAmount);
+    event PoolLaunched(
+        address indexed token,
+        address indexed vault,
+        bytes32 merkleRoot,
+        uint256 totalRaised
+    );
 
     constructor(
-        address _creator,
         address _hub,
         address _vaultFactory,
+        address _creator,
         uint256 _fixedDeposit,
-        uint256 _minRaise,
-        uint256 _commitDuration,
-        uint256 _revealDuration
+        uint256 _commitEnd,
+        uint256 _revealEnd,
+        uint256 _graduationFloor
     ) {
-        creator = _creator;
+        require(_hub != address(0) && _vaultFactory != address(0) && _creator != address(0), "ZERO_ADDR");
+        require(_fixedDeposit > 0, "ZERO_DEPOSIT");
+        require(_revealEnd > _commitEnd, "BAD_WINDOWS");
         hub = _hub;
         vaultFactory = _vaultFactory;
+        creator = _creator;
         fixedDeposit = _fixedDeposit;
-        minRaise = _minRaise;
-        commitDeadline = block.timestamp + _commitDuration;
-        revealDeadline = commitDeadline + _revealDuration;
-        phase = Phase.COMMIT_OPEN;
+        commitEnd = _commitEnd;
+        revealEnd = _revealEnd;
+        graduationFloor = _graduationFloor;
     }
 
-    function currentPhase() public view returns (Phase) {
-        if (phase == Phase.LAUNCHED || phase == Phase.REFUNDED) return phase;
-        if (block.timestamp <= commitDeadline) return Phase.COMMIT_OPEN;
-        if (block.timestamp <= revealDeadline) return Phase.REVEAL_OPEN;
-        return totalRevealed >= minRaise ? Phase.REVEAL_OPEN : Phase.REFUNDED;
-    }
+    function commit(bytes32 commitHash) external payable {
+        require(block.timestamp < commitEnd, "COMMIT_CLOSED");
+        require(msg.value == fixedDeposit, "EXACT_FIXED_DEPOSIT");
+        require(commitHash != bytes32(0), "EMPTY_HASH");
+        require(commitments[msg.sender] == bytes32(0), "ALREADY_COMMITTED");
 
-    function commit(bytes32 commitment) external payable {
-        if (block.timestamp > commitDeadline || phase != Phase.COMMIT_OPEN) revert WrongPhase();
-        if (msg.value != fixedDeposit) revert InvalidDeposit();
-        if (commitments[msg.sender] != bytes32(0)) revert AlreadyCommitted();
-
-        commitments[msg.sender] = commitment;
-        totalCommitments += 1;
-
-        emit Committed(msg.sender, commitment);
+        commitments[msg.sender] = commitHash;
+        commitCount += 1;
+        emit BidCommitted(msg.sender, commitHash);
     }
 
     function reveal(uint256 bidAmount, bytes32 salt) external {
-        if (block.timestamp <= commitDeadline || block.timestamp > revealDeadline) revert WrongPhase();
-        if (commitments[msg.sender] == bytes32(0)) revert NoCommitment();
-        if (hasRevealed[msg.sender]) revert AlreadyRevealed();
-        if (bidAmount > fixedDeposit) revert BidTooHigh();
+        require(block.timestamp >= commitEnd && block.timestamp < revealEnd, "REVEAL_CLOSED");
+        bytes32 expected = commitments[msg.sender];
+        require(expected != bytes32(0), "NO_COMMIT");
+        require(!revealed[msg.sender], "ALREADY_REVEALED");
+        require(bidAmount > 0 && bidAmount <= fixedDeposit, "INVALID_BID");
 
-        bytes32 expected = keccak256(abi.encodePacked(bidAmount, salt, msg.sender));
-        if (expected != commitments[msg.sender]) revert InvalidReveal();
+        bytes32 computed = keccak256(abi.encodePacked(bidAmount, salt, msg.sender));
+        require(computed == expected, "HASH_MISMATCH");
 
-        hasRevealed[msg.sender] = true;
+        revealed[msg.sender] = true;
         revealedBids[msg.sender] = bidAmount;
         totalRevealed += bidAmount;
 
         uint256 refund = fixedDeposit - bidAmount;
         if (refund > 0) {
             (bool ok, ) = msg.sender.call{value: refund}("");
-            if (!ok) revert TransferFailed();
+            require(ok, "REFUND_FAILED");
         }
-
-        emit Revealed(msg.sender, bidAmount, refund);
+        emit BidRevealed(msg.sender, bidAmount, refund);
     }
 
-    function finalizeLaunch(bytes32 _merkleRoot, address _launchedToken) external {
-        if (block.timestamp <= revealDeadline) revert WrongPhase();
-        if (phase == Phase.LAUNCHED) revert WrongPhase();
-        if (totalRevealed < minRaise) revert RaiseNotMet();
+    function finalizeLaunch(
+        string calldata name,
+        string calldata symbol,
+        string calldata meta,
+        uint256 taxRateBps,
+        bytes32 merkleRoot
+    ) external returns (address token, address vault) {
+        require(msg.sender == creator, "ONLY_CREATOR");
+        require(block.timestamp >= revealEnd, "REVEAL_NOT_ENDED");
+        require(!launched, "ALREADY_LAUNCHED");
+        require(totalRevealed >= graduationFloor, "BELOW_FLOOR");
+        require(merkleRoot != bytes32(0), "ZERO_ROOT");
 
-        merkleRoot = _merkleRoot;
-        launchedToken = _launchedToken;
-        phase = Phase.LAUNCHED;
+        launched = true;
+        anchoredMerkleRoot = merkleRoot;
 
-        emit Launched(_launchedToken, totalRevealed, _merkleRoot);
-    }
+        LaunchTaxTokenV2Params memory params = LaunchTaxTokenV2Params({
+            name: name,
+            symbol: symbol,
+            meta: meta,
+            taxRateBps: taxRateBps,
+            vaultFactory: vaultFactory,
+            vaultData: abi.encode(merkleRoot, totalRevealed)
+        });
 
-    function claimRefundIfFailed() external {
-        if (block.timestamp <= revealDeadline || totalRevealed >= minRaise) revert WrongPhase();
-        uint256 amount = hasRevealed[msg.sender] ? revealedBids[msg.sender] : fixedDeposit;
-        if (commitments[msg.sender] == bytes32(0) || amount == 0) revert NoCommitment();
+        (token, vault) = IPortal(hub).launchTaxTokenV2{value: totalRevealed}(params);
+        launchedToken = token;
+        launchedVault = vault;
 
-        commitments[msg.sender] = bytes32(0);
-        revealedBids[msg.sender] = 0;
-
-        (bool ok, ) = msg.sender.call{value: amount}("");
-        if (!ok) revert TransferFailed();
-
-        emit RefundClaimed(msg.sender, amount);
+        emit PoolLaunched(token, vault, merkleRoot, totalRevealed);
     }
 }

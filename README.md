@@ -1,30 +1,50 @@
-﻿# Flap Shield
+# Flap Shield — Privacy-Preserving Pool Launch (`pl-v1`)
 
-**Privacy-Preserving Token Launch Infrastructure for Flap Pool Launch (pl-v1)**
+[![Foundry Tests](https://github.com/MoonRoadx/flap-shield/actions/workflows/test.yml/badge.svg)](https://github.com/MoonRoadx/flap-shield/actions/workflows/test.yml)
 
-Flap Shield combines a **Commit-Reveal sealed-bid launcher** with a **Merkle-proof tax revenue vault** and an interactive **3D glassmorphism frontend**. Built for the HackQuest **Flap - Privacy-Focused Token Launches** track.
+**Live Interactive Demo:** [https://flap-shield-frontend.vercel.app](https://flap-shield-frontend.vercel.app)
 
-## Architecture
+Flap Shield is a privacy-preserving Direct Launch system built for **Flap Pool Launch (`pl-v1`)**. It protects early launch participants from mempool sniping, bid-size front-running, and public on-chain holder enumeration by combining a uniform-deposit **Commit–Reveal Launcher** with a **Merkle-Proof Tax Revenue Vault**.
 
-- src/flap/ — Canonical Flap Pool Launch pl-v1 interfaces (immutable)
-- src/privacy/PrivateCommitLauncher.sol — Phase 1 Commit -> Phase 2 Reveal -> Phase 3 Finalize
-- src/privacy/PrivateCommitLauncherFactory.sol — Deploys isolated launcher instances
-- src/privacy/PrivateShareVault.sol — Balance-delta accounting + Merkle tax claims
-- src/privacy/PrivateShareVaultFactory.sol — onlyHub, factorySpecVersion() == "pl-v1"
-- test/privacy/PrivateLaunch.t.sol — End-to-end Foundry test
-- script/DeployFlapShield.s.sol — Deployment script for Factories
-- frontend/index.html — Zero-build 3D interactive frontend (Vercel-ready)
-- docs/PRIVACY_MODEL.md — Threat model, guarantees & limitations
+![Flap Shield Interactive Dashboard](docs/assets/01-hero-dashboard.png)
 
-## End-to-End Flow
+---
 
-1. **Commit (Sealed)**: Participants deposit a uniform fixedDeposit alongside keccak256(abi.encodePacked(bidAmount, salt, msg.sender)). Real bid sizes and total demand stay hidden from MEV bots.
-2. **Reveal (Verified)**: After the commit deadline, participants reveal (bidAmount, salt). The contract verifies the hash, records the real bid, and refunds fixedDeposit - bidAmount immediately.
-3. **Launch on Flap Pool (pl-v1)**: The launcher finalizes the raise with an anchored merkleRoot and routes creation through the Direct Launch Portal (Hub) to deploy the V2 Pool and PrivateShareVault.
-4. **Private Tax Claim**: Tax revenue accrued in the Vault is tracked via balance-delta accounting (balance - accountedQuote). Participants claim their pro-rata share on demand using an off-chain Merkle proof.
+## Core Architecture
 
-## Quick Start
+| Component | Path | Responsibility |
+| :--- | :--- | :--- |
+| **Flap Hub Interfaces (`pl-v1`)** | `src/flap/ILaunchVaultSpec.sol`, `src/flap/IPortal.sol` | Canonical `ILaunchVault`, `IDirectLaunchVaultFactory`, and `IPortal.launchTaxTokenV2(...)` definitions. |
+| **Private Commit Launcher** | `src/privacy/PrivateCommitLauncher.sol` | Uniform fixed-deposit sealed bidding, local-salt reveal with instant surplus refund, and direct `launchTaxTokenV2` finalization. |
+| **Private Share Vault** | `src/privacy/PrivateShareVault.sol` | `pl-v1` tax vault using balance-delta accounting (`balance - lastTrackedBalance`) and on-demand Merkle-proof revenue claims with zero public holder list on-chain. |
+| **Vault Factory (`onlyHub`)** | `src/privacy/PrivateShareVaultFactory.sol` | Hub-gated factory exposing `specVersion()`, `vaultDataSchema()`, `tokenCreationPolicies()`, and `newVault(...)`. |
+| **End-to-End Test Suite** | `test/privacy/PrivateLaunch.t.sol` | Full lifecycle test (`Commit -> Reveal -> Hub Launch -> Tax Inflow -> Merkle Claim`) plus security revert checks. |
 
-- Run tests: forge test -vvv
-- Run frontend: open frontend/index.html in a browser (or deploy frontend/ on Vercel)
-- Deploy: set HUB_ADDRESS and GUARDIAN_ADDRESS, then run forge script script/DeployFlapShield.s.sol --rpc-url <RPC_URL> --broadcast
+---
+
+## Protocol Lifecycle
+
+1. **Commit (Sealed)** — Participants deposit a uniform fixed amount (`0.10 BNB`) alongside `keccak256(bidAmount, salt, sender)`. Real bid sizes stay hidden on-chain during the raise window.
+2. **Reveal (Verified)** — During the reveal window, bidders submit `(bidAmount, salt)`. The contract verifies the hash and immediately refunds `fixedDeposit - bidAmount`.
+3. **Launch Flap Pool (`pl-v1`)** — Once the graduation floor is met, `finalizeLaunch(...)` anchors the 32-byte Merkle root and calls `IPortal(hub).launchTaxTokenV2(...)` to deploy the Flap V2 pool and `PrivateShareVault`.
+4. **Private Claim** — Post-launch trading tax flows into `PrivateShareVault`. Holders prove their allocation weight via a Merkle proof and claim their proportional share on demand.
+
+---
+
+## Privacy Model & Honest Boundaries
+
+* **Protected:** Bid size during commit phase (uniform deposit), on-chain holder enumeration (only a 32-byte Merkle root is stored in the vault), and optional network-layer metadata via Nym Mixnet routing.
+* **Not hidden (honest scope):** On EVM chains, wallet addresses become visible at `reveal()` and `claim()` execution time unless users pair Flap Shield with fresh stealth wallets or relayers. Full details are documented in [`docs/PRIVACY_MODEL.md`](docs/PRIVACY_MODEL.md).
+
+---
+
+## Verification & CI
+
+All contracts compile with Solc `0.8.24` (`via_ir = true`, optimizer enabled) and pass end-to-end Foundry tests automatically on GitHub Actions.
+
+![Foundry CI Passing](docs/assets/02-foundry-ci.png)
+
+```bash
+forge build --sizes
+forge test -vvv
+```

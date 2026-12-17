@@ -1,33 +1,33 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import "../src/privacy/PrivateShareVaultFactory.sol";
-import "../src/privacy/PrivateCommitLauncherFactory.sol";
+import {PrivateShareVaultFactory} from "../src/privacy/PrivateShareVaultFactory.sol";
+import {PrivateCommitLauncher} from "../src/privacy/PrivateCommitLauncher.sol";
 
-interface VmDeploy {
-    function envAddress(string calldata name) external returns (address);
+interface Vm {
+    function envAddress(string calldata) external view returns (address);
     function startBroadcast() external;
     function stopBroadcast() external;
 }
 
 contract DeployFlapShield {
-    VmDeploy constant vm = VmDeploy(address(uint160(uint256(keccak256("hevm cheat code")))));
+    Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
-    function run() external {
-        address hub = vm.envAddress("HUB_ADDRESS");
-        address guardian = vm.envAddress("GUARDIAN_ADDRESS");
+    function run() external returns (PrivateShareVaultFactory factory, PrivateCommitLauncher launcher) {
+        address hub = vm.envAddress("FLAP_HUB_ADDRESS");
+        address creator = vm.envAddress("CREATOR_ADDRESS");
 
         vm.startBroadcast();
-
-        PrivateShareVaultFactory vaultFactory = new PrivateShareVaultFactory(hub, guardian);
-        PrivateCommitLauncherFactory launcherFactory = new PrivateCommitLauncherFactory(
+        factory = new PrivateShareVaultFactory(hub);
+        launcher = new PrivateCommitLauncher(
             hub,
-            address(vaultFactory)
+            address(factory),
+            creator,
+            0.10 ether,
+            block.timestamp + 1 days,
+            block.timestamp + 2 days,
+            0.10 ether
         );
-
         vm.stopBroadcast();
-
-        require(address(vaultFactory) != address(0), "VaultFactory deploy failed");
-        require(address(launcherFactory) != address(0), "LauncherFactory deploy failed");
     }
 }

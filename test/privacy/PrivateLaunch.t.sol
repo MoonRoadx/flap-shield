@@ -1,124 +1,152 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import "../../src/privacy/PrivateCommitLauncher.sol";
-import "../../src/privacy/PrivateCommitLauncherFactory.sol";
-import "../../src/privacy/PrivateShareVault.sol";
-import "../../src/privacy/PrivateShareVaultFactory.sol";
+import {IPortal, LaunchTaxTokenV2Params} from "../../src/flap/IPortal.sol";
+import {IDirectLaunchVaultFactory} from "../../src/flap/ILaunchVaultSpec.sol";
+import {PrivateShareVault} from "../../src/privacy/PrivateShareVault.sol";
+import {PrivateShareVaultFactory} from "../../src/privacy/PrivateShareVaultFactory.sol";
+import {PrivateCommitLauncher} from "../../src/privacy/PrivateCommitLauncher.sol";
 
 interface Vm {
-    function warp(uint256 newTimestamp) external;
-    function deal(address who, uint256 newBalance) external;
-    function prank(address msgSender) external;
-    function expectRevert(bytes4 revertData) external;
+    function prank(address) external;
+    function deal(address, uint256) external;
+    function warp(uint256) external;
+    function expectRevert(bytes calldata) external;
+}
+
+contract MockFlapHub is IPortal {
+    uint256 public launchCount;
+
+    function launchTaxTokenV2(
+        LaunchTaxTokenV2Params calldata params
+    ) external payable override returns (address token, address vault) {
+        launchCount += 1;
+        token = address(uint160(0x7000 + launchCount));
+        vault = IDirectLaunchVaultFactory(params.vaultFactory).newVault(
+            token,
+            address(0),
+            params.vaultData
+        );
+    }
 }
 
 contract PrivateLaunchTest {
-    Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
-    address hub = address(0x1001);
-    address guardian = address(0x1002);
-    address creator = address(0x1003);
-    address alice = address(0xA11CE);
-    address bob = address(0xB0B);
-    address fakeToken = address(0x1004);
+    MockFlapHub internal hub;
+    PrivateShareVaultFactory internal factory;
+    PrivateCommitLauncher internal launcher;
 
-    PrivateShareVaultFactory vaultFactory;
-    PrivateCommitLauncherFactory launcherFactory;
-    PrivateCommitLauncher launcher;
+    address internal creator = address(0x1001);
+    address internal alice = address(0x2001);
+    address internal bob = address(0x2002);
 
-    uint256 constant FIXED_DEPOSIT = 0.1 ether;
-    uint256 constant MIN_RAISE = 0.05 ether;
-    uint256 constant COMMIT_DUR = 1 hours;
-    uint256 constant REVEAL_DUR = 1 hours;
+    uint256 internal constant FIXED_DEPOSIT = 0.10 ether;
 
     function setUp() public {
-        vaultFactory = new PrivateShareVaultFactory(hub, guardian);
-        launcherFactory = new PrivateCommitLauncherFactory(hub, address(vaultFactory));
-
-        vm.prank(creator);
-        address l = launcherFactory.createLauncher(
+        hub = new MockFlapHub();
+        factory = new PrivateShareVaultFactory(address(hub));
+        launcher = new PrivateCommitLauncher(
+            address(hub),
+            address(factory),
+            creator,
             FIXED_DEPOSIT,
-            MIN_RAISE,
-            COMMIT_DUR,
-            REVEAL_DUR
+            1000,
+            2000,
+            0.10 ether
         );
-        launcher = PrivateCommitLauncher(l);
+        vm.deal(alice, 1 ether);
+        vm.deal(bob, 1 ether);
+    }
 
-        vm.deal(alice, 10 ether);
-        vm.deal(bob, 10 ether);
+    function _pairHash(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a <= b
+            ? keccak256(abi.encodePacked(a, b))
+            : keccak256(abi.encodePacked(b, a));
     }
 
     function test_EndToEnd_CommitRevealLaunchClaim() public {
-        // --- 1. COMMIT PHASE ---
         uint256 aliceBid = 0.04 ether;
-        bytes32 aliceSalt = keccak256("alice-secret");
-        bytes32 aliceCommit = keccak256(abi.encodePacked(aliceBid, aliceSalt, alice));
-
         uint256 bobBid = 0.06 ether;
+        bytes32 aliceSalt = keccak256("alice-secret");
         bytes32 bobSalt = keccak256("bob-secret");
-        bytes32 bobCommit = keccak256(abi.encodePacked(bobBid, bobSalt, bob));
 
+        // 1. Sealed Commit Phase
+        vm.warp(500);
         vm.prank(alice);
-        launcher.commit{value: FIXED_DEPOSIT}(aliceCommit);
-
+        launcher.commit{value: FIXED_DEPOSIT}(
+            keccak256(abi.encodePacked(aliceBid, aliceSalt, alice))
+        );
         vm.prank(bob);
-        launcher.commit{value: FIXED_DEPOSIT}(bobCommit);
+        launcher.commit{value: FIXED_DEPOSIT}(
+            keccak256(abi.encodePacked(bobBid, bobSalt, bob))
+        );
+        require(launcher.commitCount() == 2, "BAD_COMMIT_COUNT");
 
-        require(launcher.totalCommitments() == 2, "Commit count mismatch");
-
-        // --- 2. REVEAL PHASE ---
-        vm.warp(block.timestamp + COMMIT_DUR + 1);
-
-        uint256 aliceBefore = alice.balance;
+        // 2. Reveal Phase + Instant Surplus Refund
+        vm.warp(1500);
         vm.prank(alice);
         launcher.reveal(aliceBid, aliceSalt);
-        require(alice.balance == aliceBefore + (FIXED_DEPOSIT - aliceBid), "Alice refund mismatch");
+        require(alice.balance == 0.96 ether, "ALICE_REFUND_BAD");
 
-        uint256 bobBefore = bob.balance;
         vm.prank(bob);
         launcher.reveal(bobBid, bobSalt);
-        require(bob.balance == bobBefore + (FIXED_DEPOSIT - bobBid), "Bob refund mismatch");
+        require(bob.balance == 0.94 ether, "BOB_REFUND_BAD");
 
-        uint256 totalShares = aliceBid + bobBid; // 0.10 ether
-        require(launcher.totalRevealed() == totalShares, "Total revealed mismatch");
+        // 3. Direct Launch via Flap Hub (launchTaxTokenV2)
+        bytes32 aliceLeaf = keccak256(abi.encodePacked(alice, aliceBid));
+        bytes32 bobLeaf = keccak256(abi.encodePacked(bob, bobBid));
+        bytes32 root = _pairHash(aliceLeaf, bobLeaf);
 
-        // --- 3. MERKLE ROOT & LAUNCH ---
-        bytes32 leafAlice = keccak256(abi.encodePacked(alice, aliceBid));
-        bytes32 leafBob = keccak256(abi.encodePacked(bob, bobBid));
-        bytes32 root = leafAlice <= leafBob
-            ? keccak256(abi.encodePacked(leafAlice, leafBob))
-            : keccak256(abi.encodePacked(leafBob, leafAlice));
-
-        vm.warp(block.timestamp + REVEAL_DUR + 1);
-        launcher.finalizeLaunch(root, fakeToken);
-        require(launcher.launchedToken() == fakeToken, "Token not set");
-
-        // --- 4. CREATE PRIVATE SHARE VAULT (onlyHub) ---
-        bytes memory vaultData = abi.encode(root, totalShares);
-        vm.prank(hub);
-        address vaultAddr = vaultFactory.newVault(
-            fakeToken,
-            creator,
-            0, // DIRECT_V2_POOL_TAX
-            address(0), // native BNB
-            vaultData
+        vm.warp(2500);
+        vm.prank(creator);
+        (address token, address vaultAddr) = launcher.finalizeLaunch(
+            "Shield Token",
+            "SHLD",
+            "ipfs://flap-shield",
+            300,
+            root
         );
-        PrivateShareVault vault = PrivateShareVault(payable(vaultAddr));
+        require(token != address(0) && vaultAddr != address(0), "LAUNCH_FAILED");
+        require(address(hub).balance == 0.10 ether, "HUB_FUNDS_BAD");
 
-        // --- 5. TAX REVENUE RECEIVED & MERKLE CLAIM ---
+        // 4. Post-Launch Tax Inflow & Private Merkle Claim
+        PrivateShareVault vault = PrivateShareVault(payable(vaultAddr));
         vm.deal(address(this), 1 ether);
-        (bool ok, ) = payable(vaultAddr).call{value: 1 ether}("");
-        require(ok, "Tax deposit failed");
+        (bool sent, ) = vaultAddr.call{value: 1 ether}("");
+        require(sent, "TAX_SEND_FAILED");
 
         bytes32[] memory aliceProof = new bytes32[](1);
-        aliceProof[0] = leafBob;
-
-        uint256 alicePreClaim = alice.balance;
+        aliceProof[0] = bobLeaf;
         vm.prank(alice);
         vault.claim(aliceBid, aliceProof);
+        require(alice.balance == 1.36 ether, "ALICE_CLAIM_BAD");
 
-        // Alice should receive 40% of 1 ether = 0.4 ether
-        require(alice.balance == alicePreClaim + 0.4 ether, "Alice claim mismatch");
+        bytes32[] memory bobProof = new bytes32[](1);
+        bobProof[0] = aliceLeaf;
+        vm.prank(bob);
+        vault.claim(bobBid, bobProof);
+        require(bob.balance == 1.54 ether, "BOB_CLAIM_BAD");
+        require(vaultAddr.balance == 0, "VAULT_NOT_DRAINED");
+    }
+
+    function test_Revert_UnauthorizedFactoryCall() public {
+        vm.prank(alice);
+        vm.expectRevert("ONLY_HUB");
+        factory.newVault(address(0x7001), address(0), abi.encode(bytes32(uint256(1)), uint256(100)));
+    }
+
+    function test_Revert_InvalidMerkleProof() public {
+        bytes32 root = keccak256("dummy-root");
+        vm.prank(address(hub));
+        address vaultAddr = factory.newVault(address(0x7001), address(0), abi.encode(root, uint256(100)));
+        PrivateShareVault vault = PrivateShareVault(payable(vaultAddr));
+
+        bytes32[] memory badProof = new bytes32[](1);
+        badProof[0] = keccak256("wrong");
+
+        vm.prank(alice);
+        vm.expectRevert("INVALID_MERKLE_PROOF");
+        vault.claim(40, badProof);
     }
 }
