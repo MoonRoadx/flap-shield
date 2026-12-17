@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -6,368 +6,554 @@
   <title>Flap Shield — Privacy-Preserving Pool Launch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <style>
     :root {
-      --bg: #07090e;
-      --card: rgba(18, 22, 31, 0.72);
-      --border: rgba(255, 255, 255, 0.1);
-      --violet: #7c3aed;
-      --violet-glow: #a78bfa;
+      --bg: #05070c;
+      --card: rgba(14, 18, 28, 0.58);
+      --border: rgba(255, 255, 255, 0.11);
+      --violet: #8b5cf6;
+      --violet-soft: #c4b5fd;
       --emerald: #10b981;
-      --emerald-glow: #34d399;
-      --amber: #f59e0b;
+      --emerald-soft: #6ee7b7;
       --text: #f3f4f6;
-      --muted: #9ca3af;
+      --muted: #94a3b8;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+      height: 100%;
       font-family: 'Inter', sans-serif;
-      background: radial-gradient(circle at 20% 50%, rgba(124, 58, 237, 0.16), transparent 45%),
-                  radial-gradient(circle at 80% 50%, rgba(16, 185, 129, 0.14), transparent 45%),
-                  var(--bg);
+      background:
+        radial-gradient(circle at 18% 48%, rgba(124, 58, 237, 0.18), transparent 44%),
+        radial-gradient(circle at 82% 52%, rgba(16, 185, 129, 0.16), transparent 44%),
+        var(--bg);
       color: var(--text);
-      min-height: 100vh;
       overflow-x: hidden;
-      display: flex;
-      flex-direction: column;
     }
 
-    #flow-canvas {
+    #three-bg {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       z-index: 0;
-      pointer-events: none;
     }
 
     .mono { font-family: 'JetBrains Mono', monospace; }
 
+    .app {
+      position: relative;
+      z-index: 2;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    header, main, .action-dock, footer { pointer-events: auto; }
+
     /* Header */
     header {
-      position: relative;
-      z-index: 10;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 32px;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-      backdrop-filter: blur(14px);
+      padding: 16px 32px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(5, 7, 12, 0.45);
+      backdrop-filter: blur(18px);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, var(--violet), var(--emerald));
-      display: grid; place-items: center; font-weight: 700; font-size: 18px;
-      box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(139,92,246,0.9), rgba(16,185,129,0.9));
+      display: grid; place-items: center;
+      box-shadow: 0 0 22px rgba(139, 92, 246, 0.45);
     }
-    .brand-title { font-weight: 700; letter-spacing: 0.06em; font-size: 16px; }
-    .brand-sub { font-size: 11px; color: var(--muted); }
+    .brand-title { font-weight: 700; letter-spacing: 0.08em; font-size: 14px; }
+    .brand-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
 
-    .header-center {
+    .status-pill {
       display: flex; align-items: center; gap: 10px;
-      background: rgba(18, 22, 31, 0.7);
+      background: rgba(14, 18, 28, 0.65);
       border: 1px solid var(--border);
-      padding: 6px 14px; border-radius: 999px;
+      padding: 6px 14px;
+      border-radius: 999px;
       font-size: 12px;
+      backdrop-filter: blur(14px);
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
-    .pill-toggle {
-      cursor: pointer; border: none; background: transparent; color: var(--text);
-      display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: inherit;
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
     }
-    .pill-toggle span.badge {
-      padding: 2px 8px; border-radius: 999px; font-size: 11px;
-      background: rgba(124, 58, 237, 0.25); color: var(--violet-glow);
-      border: 1px solid rgba(124, 58, 237, 0.4);
+    .nym-btn {
+      background: transparent; border: none; color: var(--text);
+      font-family: inherit; font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
     }
-    .pill-toggle.active span.badge {
-      background: rgba(16, 185, 129, 0.2); color: var(--emerald-glow);
-      border-color: rgba(16, 185, 129, 0.45);
+    .nym-tag {
+      padding: 2px 9px; border-radius: 999px; font-size: 11px;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--emerald-soft);
+      transition: all .2s ease;
+    }
+    .nym-btn.off .nym-tag {
+      border-color: rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
     }
 
     .wallet-btn {
-      background: var(--card); border: 1px solid var(--border); color: var(--text);
-      padding: 8px 16px; border-radius: 12px; font-size: 12px; cursor: pointer;
-      display: flex; align-items: center; gap: 8px; transition: border-color .2s;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 15px;
+      border-radius: 12px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 8px;
+      backdrop-filter: blur(14px);
+      transition: border-color .2s;
     }
-    .wallet-btn:hover { border-color: var(--violet-glow); }
+    .wallet-btn:hover { border-color: rgba(196, 181, 253, 0.55); }
 
     /* Main Stage */
     main {
-      position: relative; z-index: 5; flex: 1;
-      max-width: 1280px; width: 100%; margin: 0 auto;
-      padding: 28px 24px 60px;
+      flex: 1;
+      max-width: 1360px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 32px;
       display: grid;
-      grid-template-columns: 1fr 320px 1fr;
-      grid-template-rows: auto auto;
+      grid-template-columns: 310px 1fr 310px;
       align-items: center;
       gap: 24px;
     }
 
-    /* 3D Prism */
-    .stage-3d {
-      grid-column: 2; grid-row: 1 / span 2;
-      display: flex; align-items: center; justify-content: center;
-      perspective: 950px; height: 320px;
-    }
-    .cube {
-      position: relative; width: 190px; height: 190px;
-      transform-style: preserve-3d;
-      transform: rotateX(-20deg) rotateY(-32deg);
-      transition: transform 0.9s cubic-bezier(.22,1,.36,1);
-    }
-    .face {
-      position: absolute; width: 190px; height: 190px;
-      border-radius: 18px;
-      background: linear-gradient(135deg, rgba(124,58,237,0.14), rgba(16,185,129,0.12));
-      border: 1.5px solid rgba(255,255,255,0.22);
-      backdrop-filter: blur(12px);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      box-shadow: inset 0 0 36px rgba(124,58,237,0.22), 0 0 28px rgba(16,185,129,0.12);
-    }
-    .face-ring {
-      width: 108px; height: 108px; border-radius: 50%;
-      border: 2px dashed rgba(167, 139, 250, 0.55);
-      display: grid; place-items: center;
-      font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
-      color: #e5e7eb;
-      box-shadow: 0 0 24px rgba(124,58,237,0.35);
-    }
-    .face.right .face-ring, .face.back .face-ring {
-      border-color: rgba(52, 211, 153, 0.65);
-      box-shadow: 0 0 24px rgba(16,185,129,0.35);
-    }
-    .front  { transform: translateZ(95px); }
-    .back   { transform: rotateY(180deg) translateZ(95px); }
-    .right  { transform: rotateY(90deg) translateZ(95px); }
-    .left   { transform: rotateY(-90deg) translateZ(95px); }
-    .top    { transform: rotateX(90deg) translateZ(95px); }
-    .bottom { transform: rotateX(-90deg) translateZ(95px); }
+    .col { display: flex; flex-direction: column; gap: 14px; }
 
-    /* Floating Glass Cards */
-    .col-stack { display: flex; flex-direction: column; gap: 18px; }
     .glass-card {
+      position: relative;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 18px 20px;
-      backdrop-filter: blur(18px);
+      padding: 16px 18px;
+      backdrop-filter: blur(20px);
       cursor: pointer;
-      transition: transform .2s, border-color .25s, box-shadow .25s;
+      transition: transform .22s ease, border-color .25s ease, box-shadow .25s ease, background .25s ease;
     }
-    .glass-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.28); }
+    .glass-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.24);
+      background: rgba(20, 26, 40, 0.7);
+    }
     .glass-card.active-violet {
-      border-color: rgba(167, 139, 250, 0.7);
-      box-shadow: 0 0 28px rgba(124, 58, 237, 0.25);
+      border-color: rgba(167, 139, 250, 0.72);
+      box-shadow: 0 0 30px rgba(139, 92, 246, 0.24), inset 0 0 22px rgba(139, 92, 246, 0.08);
     }
     .glass-card.active-emerald {
-      border-color: rgba(52, 211, 153, 0.7);
-      box-shadow: 0 0 28px rgba(16, 185, 129, 0.25);
+      border-color: rgba(52, 211, 153, 0.72);
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.22), inset 0 0 22px rgba(16, 185, 129, 0.08);
     }
-    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-    .card-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-    .card-sub { font-size: 12px; color: var(--muted); }
-    .status-chip {
-      font-size: 10px; padding: 2px 8px; border-radius: 999px;
+
+    .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .card-title-wrap { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; }
+    .icon-box {
+      width: 26px; height: 26px; border-radius: 8px;
+      display: grid; place-items: center;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .card-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+    .chip {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.03em;
+      padding: 2px 8px; border-radius: 999px;
       border: 1px solid var(--border); color: var(--muted);
     }
-    .status-chip.done { color: var(--emerald-glow); border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.12); }
-    .status-chip.open { color: var(--violet-glow); border-color: rgba(124,58,237,0.5); background: rgba(124,58,237,0.15); }
+    .chip.open { color: var(--violet-soft); border-color: rgba(139,92,246,0.5); background: rgba(139,92,246,0.16); }
+    .chip.done { color: var(--emerald-soft); border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.14); }
 
-    /* Monitor boxes */
-    .monitor {
-      background: rgba(10, 12, 18, 0.78);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 14px; padding: 14px 18px;
-      font-size: 12px;
+    .telemetry {
+      background: rgba(8, 11, 18, 0.62);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px;
+      padding: 13px 16px;
+      font-size: 11.5px;
+      backdrop-filter: blur(16px);
     }
-    .monitor-label { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
-    .monitor-val { color: #e5e7eb; word-break: break-all; }
+    .telemetry-label { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+    .telemetry-val { color: #e2e8f0; word-break: break-all; }
 
-    /* Drawer / Modal Panel */
-    .action-panel {
-      position: relative; z-index: 10;
-      max-width: 960px; width: calc(100% - 48px);
-      margin: 0 auto 36px;
-      background: rgba(15, 18, 27, 0.88);
-      border: 1px solid var(--border);
-      border-radius: 18px; padding: 24px;
-      backdrop-filter: blur(22px);
-      display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    /* Center spacer so Three.js prism shines unobstructed */
+    .center-label {
+      align-self: end;
+      text-align: center;
+      padding-bottom: 8px;
+      pointer-events: none;
     }
-    .panel-box { display: flex; flex-direction: column; gap: 12px; }
-    .panel-box h3 { font-size: 15px; font-weight: 600; }
-    .field-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
-    input[type="range"] { width: 100%; accent-color: var(--violet); }
+    .phase-kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 14px; border-radius: 999px;
+      font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+      background: rgba(10, 14, 24, 0.55);
+      border: 1px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(12px);
+      color: var(--violet-soft);
+    }
+
+    /* Compact Bottom Action Dock */
+    .action-dock {
+      max-width: 1020px;
+      width: calc(100% - 48px);
+      margin: 0 auto 18px;
+      background: rgba(10, 14, 22, 0.72);
+      border: 1px solid rgba(255,255,255,0.11);
+      border-radius: 18px;
+      padding: 18px 22px;
+      backdrop-filter: blur(24px);
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .dock-col { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+    .dock-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
+    .slider-row { display: flex; align-items: center; gap: 12px; }
+    input[type="range"] { flex: 1; accent-color: var(--violet); cursor: pointer; }
     .mono-box {
-      background: #0a0d14; border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px; padding: 10px 12px; font-size: 12px;
-      color: var(--violet-glow); word-break: break-all;
+      background: rgba(5, 7, 12, 0.75);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--violet-soft);
+      word-break: break-all;
     }
     .btn {
-      padding: 11px 16px; border-radius: 10px; border: none;
-      font-weight: 600; font-size: 13px; cursor: pointer;
-      color: #fff; transition: opacity .2s, transform .1s;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: #fff;
+      cursor: pointer;
+      transition: transform .12s ease, opacity .2s ease, box-shadow .2s ease;
     }
-    .btn:active { transform: scale(0.98); }
-    .btn-violet { background: linear-gradient(135deg, #6366f1, #7c3aed); }
-    .btn-emerald { background: linear-gradient(135deg, #059669, #10b981); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn:active { transform: scale(0.985); }
+    .btn-violet {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      box-shadow: 0 0 22px rgba(139, 92, 246, 0.35);
+    }
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669, #10b981);
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.32);
+    }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
 
     footer {
-      position: relative; z-index: 10; text-align: center;
-      padding: 14px; font-size: 11px; color: var(--muted);
-      border-top: 1px solid rgba(255,255,255,0.06);
+      text-align: center;
+      padding: 10px 16px;
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px solid rgba(255,255,255,0.05);
+      background: rgba(5, 7, 12, 0.45);
       backdrop-filter: blur(10px);
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1024px) {
       main { grid-template-columns: 1fr; }
-      .stage-3d { grid-column: 1; grid-row: auto; height: 240px; }
-      .action-panel { grid-template-columns: 1fr; }
+      .center-label { display: none; }
+      .action-dock { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <canvas id="flow-canvas"></canvas>
+  <canvas id="three-bg"></canvas>
 
-  <header>
-    <div class="brand">
-      <div class="brand-icon">🛡</div>
-      <div>
-        <div class="brand-title">FLAP SHIELD</div>
-        <div class="brand-sub">Privacy-Preserving Pool Launch • pl-v1</div>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">FLAP SHIELD</div>
+          <div class="brand-sub">Privacy-Preserving Pool Launch • pl-v1</div>
+        </div>
       </div>
-    </div>
 
-    <div class="header-center">
-      <div class="dot"></div>
-      <span>BSC Testnet</span>
-      <span style="opacity:.3">|</span>
-      <button id="nym-toggle" class="pill-toggle active" onclick="toggleNym()">
-        <span>Privacy Routing:</span>
-        <span class="badge" id="nym-badge">Nym Mixnet Active</span>
+      <div class="status-pill">
+        <span class="dot"></span>
+        <span>BSC Testnet</span>
+        <span style="opacity:.25">|</span>
+        <button id="nym-btn" class="nym-btn" onclick="toggleNym()">
+          <span style="color:var(--muted)">Routing:</span>
+          <span class="nym-tag" id="nym-tag">Nym Mixnet</span>
+        </button>
+      </div>
+
+      <button class="wallet-btn mono" onclick="alert('Demo simulation mode active — connect wallet on BSC Testnet once deployed.')">
+        <span class="dot" style="width:6px;height:6px;"></span>
+        0x71C8...3A4B
       </button>
-    </div>
+    </header>
 
-    <button class="wallet-btn mono" onclick="connectWallet()" id="wallet-btn">
-      <span>●</span> 0x71C8...3A4B
-    </button>
-  </header>
-
-  <main>
-    <!-- Left Column: Privacy Pre-Launch -->
-    <div class="col-stack">
-      <div class="glass-card active-violet" id="card-1" onclick="selectStep(1)">
-        <div class="card-head">
-          <div class="card-title">🔒 1. Commit (Sealed)</div>
-          <span class="status-chip open" id="chip-1">Active</span>
+    <main>
+      <div class="col">
+        <div class="glass-card active-violet" id="card-1" onclick="selectStep(1)">
+          <div class="card-top">
+            <div class="card-title-wrap">
+              <div class="icon-box" style="color:var(--violet-soft)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <span>1. Commit (Sealed)</span>
+            </div>
+            <span class="chip open" id="chip-1">Active</span>
+          </div>
+          <div class="card-desc">Mask bid amount &amp; intent behind a uniform fixed deposit hash.</div>
         </div>
-        <div class="card-sub">Mask bid amount &amp; intent behind a fixed deposit hash.</div>
-      </div>
 
-      <div class="glass-card" id="card-2" onclick="selectStep(2)">
-        <div class="card-head">
-          <div class="card-title">✅ 2. Reveal (Verified)</div>
-          <span class="status-chip" id="chip-2">Pending</span>
+        <div class="glass-card" id="card-2" onclick="selectStep(2)">
+          <div class="card-top">
+            <div class="card-title-wrap">
+              <div class="icon-box" style="color:var(--violet-soft)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </div>
+              <span>2. Reveal (Verified)</span>
+            </div>
+            <span class="chip" id="chip-2">Pending</span>
+          </div>
+          <div class="card-desc">Verify local secret salt and refund surplus deposit immediately.</div>
         </div>
-        <div class="card-sub">Match local secret salt &amp; refund surplus deposit.</div>
-      </div>
 
-      <div class="monitor">
-        <div class="monitor-label">On-Chain Commitment Hash</div>
-        <div class="monitor-val mono" id="mon-hash">0xb79c3438d140b828cfc47...</div>
-        <div style="margin-top:6px; color:var(--muted);">Fixed Deposit: <strong class="mono" style="color:#fff">0.10 BNB</strong></div>
-      </div>
-    </div>
-
-    <!-- Center 3D Prism -->
-    <div class="stage-3d">
-      <div class="cube" id="cube">
-        <div class="face front"><div class="face-ring mono">COMMIT</div></div>
-        <div class="face back"><div class="face-ring mono">MERKLE</div></div>
-        <div class="face right"><div class="face-ring mono">FLAP V2</div></div>
-        <div class="face left"><div class="face-ring mono">SEALED</div></div>
-        <div class="face top"><div class="face-ring mono">pl-v1</div></div>
-        <div class="face bottom"><div class="face-ring mono">SHIELD</div></div>
-      </div>
-    </div>
-
-    <!-- Right Column: Flap Pool V2 & Merkle Claim -->
-    <div class="col-stack">
-      <div class="glass-card" id="card-3" onclick="selectStep(3)">
-        <div class="card-head">
-          <div class="card-title">🚀 3. Launch Flap Pool</div>
-          <span class="status-chip" id="chip-3">Locked</span>
+        <div class="telemetry">
+          <div class="telemetry-label">On-Chain Commitment Hash</div>
+          <div class="telemetry-val mono" id="mon-hash">0xb79c3438d140b828cfc479...</div>
+          <div style="margin-top:6px;color:var(--muted);">Fixed Deposit: <strong class="mono" style="color:#fff">0.10 BNB</strong></div>
         </div>
-        <div class="card-sub">Direct Launch into Flap V2 AMM Pool via Hub.</div>
       </div>
 
-      <div class="glass-card" id="card-4" onclick="selectStep(4)">
-        <div class="card-head">
-          <div class="card-title">🌿 4. Private Claim</div>
-          <span class="status-chip" id="chip-4">Post-Launch</span>
+      <div class="center-label">
+        <div class="phase-kicker mono" id="phase-kicker">PHASE 01 • SEALED COMMIT</div>
+      </div>
+
+      <div class="col">
+        <div class="glass-card" id="card-3" onclick="selectStep(3)">
+          <div class="card-top">
+            <div class="card-title-wrap">
+              <div class="icon-box" style="color:var(--emerald-soft)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              </div>
+              <span>3. Launch Flap Pool</span>
+            </div>
+            <span class="chip" id="chip-3">Locked</span>
+          </div>
+          <div class="card-desc">Direct Launch into Flap V2 AMM Pool through the Hub.</div>
         </div>
-        <div class="card-sub">Merkle-proof tax revenue claim from Vault.</div>
+
+        <div class="glass-card" id="card-4" onclick="selectStep(4)">
+          <div class="card-top">
+            <div class="card-title-wrap">
+              <div class="icon-box" style="color:var(--emerald-soft)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+              </div>
+              <span>4. Private Claim</span>
+            </div>
+            <span class="chip" id="chip-4">Post-Launch</span>
+          </div>
+          <div class="card-desc">On-demand Merkle-proof tax revenue claim from Vault.</div>
+        </div>
+
+        <div class="telemetry">
+          <div class="telemetry-label">Flap V2 Pool Integration</div>
+          <div class="telemetry-val mono" style="color:var(--emerald-soft)">PrivateShareVault (pl-v1)</div>
+          <div style="margin-top:6px;color:var(--muted);">Merkle Root: <span class="mono" id="mon-root" style="color:#e2e8f0">Not anchored</span></div>
+        </div>
       </div>
+    </main>
 
-      <div class="monitor">
-        <div class="monitor-label">Flap V2 Pool Integration</div>
-        <div class="monitor-val" id="mon-pool">● Tax Vault: <span class="mono">PrivateShareVault (pl-v1)</span></div>
-        <div style="margin-top:6px; color:var(--muted);">Merkle Root: <span class="mono" id="mon-root" style="color:var(--emerald-glow)">Not anchored yet</span></div>
-      </div>
-    </div>
-  </main>
+    <section class="action-dock" id="action-dock"></section>
 
-  <!-- Interactive Action Panel -->
-  <section class="action-panel" id="action-panel"></section>
-
-  <footer class="mono">
-    Flap Shield • PrivateCommitLauncher + PrivateShareVault (pl-v1) • Demo Interactive Frontend
-  </footer>
+    <footer class="mono">
+      Flap Shield • PrivateCommitLauncher + PrivateShareVault (pl-v1) • Interactive 3D Demo
+    </footer>
+  </div>
 
   <script>
-    // ---- Particle Flow Canvas (Violet Left -> Emerald Right) ----
-    const canvas = document.getElementById('flow-canvas');
-    const ctx = canvas.getContext('2d');
-    let W, H;
-    function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
-    window.addEventListener('resize', resize); resize();
+    // ===== Three.js 3D Glass Prism + Energy Flow Streams =====
+    const canvas = document.getElementById('three-bg');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
 
-    const particles = Array.from({ length: 65 }, (_, i) => ({
-      x: Math.random() * W,
-      y: H * 0.25 + Math.random() * H * 0.5,
-      vx: 0.6 + Math.random() * 1.4,
-      r: 1.5 + Math.random() * 2.5,
-      phase: Math.random() * Math.PI * 2
-    }));
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.25, 7.6);
 
-    function drawFlow() {
-      ctx.clearRect(0, 0, W, H);
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += Math.sin(p.x * 0.008 + p.phase) * 0.45;
-        if (p.x > W + 20) { p.x = -20; p.y = H * 0.25 + Math.random() * H * 0.5; }
-        const ratio = p.x / W;
-        const color = ratio < 0.48
-          ? `rgba(139, 92, 246, ${0.25 + ratio * 0.7})`
-          : `rgba(16, 185, 129, ${0.25 + (1 - ratio) * 0.7})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = color;
-        ctx.fill();
-      }
-      ctx.shadowBlur = 0;
-      requestAnimationFrame(drawFlow);
+    // Lighting
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const violetLight = new THREE.PointLight(0x8b5cf6, 4.5, 22);
+    violetLight.position.set(-4.5, 1.5, 3.2);
+    scene.add(violetLight);
+
+    const emeraldLight = new THREE.PointLight(0x10b981, 4.5, 22);
+    emeraldLight.position.set(4.5, -1.0, 3.2);
+    scene.add(emeraldLight);
+
+    const rimLight = new THREE.DirectionalLight(0xe0e7ff, 1.6);
+    rimLight.position.set(0, 5, 4);
+    scene.add(rimLight);
+
+    // Central Prism Group
+    const prismGroup = new THREE.Group();
+    scene.add(prismGroup);
+
+    // Outer Glass Shell
+    const outerGeo = new THREE.OctahedronGeometry(1.48, 0);
+    const outerMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e1b4b,
+      metalness: 0.15,
+      roughness: 0.08,
+      transmission: 0.85,
+      transparent: true,
+      opacity: 0.52,
+      reflectivity: 0.95,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05
+    });
+    const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+    prismGroup.add(outerMesh);
+
+    // Chrome Wireframe Edges
+    const edgesGeo = new THREE.EdgesGeometry(outerGeo);
+    const edgesMat = new THREE.LineBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.85 });
+    const edges = new THREE.LineSegments(edgesGeo, edgesMat);
+    edges.scale.setScalar(1.015);
+    prismGroup.add(edges);
+
+    // Inner Glowing Core
+    const coreGeo = new THREE.IcosahedronGeometry(0.68, 1);
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0x7c3aed,
+      emissive: 0x10b981,
+      emissiveIntensity: 1.15,
+      roughness: 0.2,
+      metalness: 0.7,
+      wireframe: true
+    });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    prismGroup.add(core);
+
+    // Orbital Rings
+    const ringGeo1 = new THREE.TorusGeometry(2.02, 0.018, 16, 120);
+    const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.65 });
+    const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+    ring1.rotation.x = Math.PI * 0.38;
+    prismGroup.add(ring1);
+
+    const ringGeo2 = new THREE.TorusGeometry(2.26, 0.014, 16, 120);
+    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.58 });
+    const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+    ring2.rotation.x = -Math.PI * 0.32;
+    ring2.rotation.y = Math.PI * 0.22;
+    prismGroup.add(ring2);
+
+    // Flowing Energy Particles (Violet Left -> Emerald Right)
+    const count = 420;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const speeds = new Float32Array(count);
+    const offsets = new Float32Array(count);
+
+    const cViolet = new THREE.Color(0x8b5cf6);
+    const cEmerald = new THREE.Color(0x10b981);
+
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 14;
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 2.8;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 2.4;
+      speeds[i] = 0.016 + Math.random() * 0.028;
+      offsets[i] = Math.random() * Math.PI * 2;
+      const t = Math.min(1, Math.max(0, (x + 7) / 14));
+      const c = cViolet.clone().lerp(cEmerald, t);
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
     }
-    drawFlow();
 
-    // ---- State ----
-    let state = {
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const pMat = new THREE.PointsMaterial({
+      size: 0.075,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // Mouse parallax + Phase rotation target
+    let mouseX = 0, mouseY = 0;
+    let targetRotY = 0;
+    window.addEventListener('mousemove', (e) => {
+      mouseX = (e.clientX / window.innerWidth - 0.5) * 0.65;
+      mouseY = (e.clientY / window.innerHeight - 0.5) * 0.45;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      prismGroup.rotation.y += (targetRotY + mouseX - prismGroup.rotation.y) * 0.04;
+      prismGroup.rotation.x += (mouseY * 0.65 - prismGroup.rotation.x) * 0.04;
+      prismGroup.position.y = Math.sin(t * 1.1) * 0.12 + 0.18;
+
+      core.rotation.y = -t * 0.55;
+      core.rotation.x = t * 0.35;
+      ring1.rotation.z = t * 0.32;
+      ring2.rotation.z = -t * 0.25;
+
+      const posAttr = pGeo.attributes.position;
+      const colAttr = pGeo.attributes.color;
+      for (let i = 0; i < count; i++) {
+        let x = posAttr.getX(i) + speeds[i];
+        if (x > 7.2) x = -7.2;
+        const pinch = 1 - 0.62 * Math.exp(-(x * x) / 3.5);
+        const y = Math.sin(x * 0.55 + t * 1.2 + offsets[i]) * 1.45 * pinch;
+        const z = Math.cos(x * 0.45 + t * 0.9 + offsets[i]) * 0.95 * pinch;
+        posAttr.setXYZ(i, x, y, z);
+
+        const ratio = Math.min(1, Math.max(0, (x + 6) / 12));
+        const col = cViolet.clone().lerp(cEmerald, ratio);
+        colAttr.setXYZ(i, col.r, col.g, col.b);
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ===== Interactive Flow Logic =====
+    const state = {
       step: 1,
       nym: true,
       bid: 0.04,
@@ -381,148 +567,121 @@
       merkleRoot: '0x2e83c91a4f7b0d62...a1f7'
     };
 
-    const cubeRotations = {
-      1: 'rotateX(-18deg) rotateY(-28deg)',
-      2: 'rotateX(-18deg) rotateY(15deg)',
-      3: 'rotateX(-18deg) rotateY(-95deg)',
-      4: 'rotateX(-18deg) rotateY(-180deg)'
+    const phaseMeta = {
+      1: { label: 'PHASE 01 • SEALED COMMIT', rot: 0, color: 0xc4b5fd, css: 'var(--violet-soft)' },
+      2: { label: 'PHASE 02 • VERIFIED REVEAL', rot: Math.PI * 0.5, color: 0xa78bfa, css: 'var(--violet-soft)' },
+      3: { label: 'PHASE 03 • FLAP V2 LAUNCH', rot: Math.PI, color: 0x34d399, css: 'var(--emerald-soft)' },
+      4: { label: 'PHASE 04 • MERKLE CLAIM', rot: Math.PI * 1.5, color: 0x6ee7b7, css: 'var(--emerald-soft)' }
     };
 
     function toggleNym() {
       state.nym = !state.nym;
-      const btn = document.getElementById('nym-toggle');
-      const badge = document.getElementById('nym-badge');
-      btn.classList.toggle('active', state.nym);
-      badge.textContent = state.nym ? 'Nym Mixnet Active' : 'Direct RPC';
-    }
-
-    function connectWallet() {
-      alert('Demo mode active — connect MetaMask / Rabby on BSC Testnet once deployed.');
+      document.getElementById('nym-btn').classList.toggle('off', !state.nym);
+      document.getElementById('nym-tag').textContent = state.nym ? 'Nym Mixnet' : 'Direct RPC';
+      renderDock();
     }
 
     function selectStep(n) {
       state.step = n;
-      document.getElementById('cube').style.transform = cubeRotations[n];
+      targetRotY = phaseMeta[n].rot;
+      edgesMat.color.setHex(phaseMeta[n].color);
+      const kicker = document.getElementById('phase-kicker');
+      kicker.textContent = phaseMeta[n].label;
+      kicker.style.color = phaseMeta[n].css;
+
       for (let i = 1; i <= 4; i++) {
-        const c = document.getElementById(`card-${i}`);
-        c.classList.remove('active-violet', 'active-emerald');
-        if (i === n) c.classList.add(n <= 2 ? 'active-violet' : 'active-emerald');
+        const card = document.getElementById(`card-${i}`);
+        card.classList.remove('active-violet', 'active-emerald');
+        if (i === n) card.classList.add(n <= 2 ? 'active-violet' : 'active-emerald');
       }
-      renderPanel();
+      renderDock();
     }
 
     function updateChips() {
-      document.getElementById('chip-1').className = 'status-chip ' + (state.committed ? 'done' : 'open');
-      document.getElementById('chip-1').textContent = state.committed ? 'Sealed ✓' : 'Active';
-      document.getElementById('chip-2').className = 'status-chip ' + (state.revealed ? 'done' : state.committed ? 'open' : '');
-      document.getElementById('chip-2').textContent = state.revealed ? 'Verified ✓' : state.committed ? 'Ready' : 'Pending';
-      document.getElementById('chip-3').className = 'status-chip ' + (state.launched ? 'done' : state.revealed ? 'open' : '');
-      document.getElementById('chip-3').textContent = state.launched ? 'Live V2 ✓' : state.revealed ? 'Ready' : 'Locked';
-      document.getElementById('chip-4').className = 'status-chip ' + (state.claimed ? 'done' : state.launched ? 'open' : '');
-      document.getElementById('chip-4').textContent = state.claimed ? 'Claimed ✓' : state.launched ? 'Claimable' : 'Post-Launch';
+      const setChip = (id, cls, txt) => {
+        const el = document.getElementById(id);
+        el.className = 'chip ' + cls;
+        el.textContent = txt;
+      };
+      setChip('chip-1', state.committed ? 'done' : 'open', state.committed ? 'Sealed' : 'Active');
+      setChip('chip-2', state.revealed ? 'done' : state.committed ? 'open' : '', state.revealed ? 'Verified' : state.committed ? 'Ready' : 'Pending');
+      setChip('chip-3', state.launched ? 'done' : state.revealed ? 'open' : '', state.launched ? 'Live V2' : state.revealed ? 'Ready' : 'Locked');
+      setChip('chip-4', state.claimed ? 'done' : state.launched ? 'open' : '', state.claimed ? 'Claimed' : state.launched ? 'Claimable' : 'Post-Launch');
       if (state.launched) document.getElementById('mon-root').textContent = state.merkleRoot;
     }
 
-    function doCommit() {
-      state.committed = true;
-      document.getElementById('mon-hash').textContent = state.hash;
-      updateChips();
-      selectStep(2);
-    }
+    function doCommit() { state.committed = true; updateChips(); selectStep(2); }
+    function doReveal() { state.revealed = true; updateChips(); selectStep(3); }
+    function doLaunch() { state.launched = true; updateChips(); selectStep(4); }
+    function doClaim() { state.claimed = true; updateChips(); renderDock(); }
 
-    function doReveal() {
-      state.revealed = true;
-      updateChips();
-      selectStep(3);
-    }
-
-    function doLaunch() {
-      state.launched = true;
-      updateChips();
-      selectStep(4);
-    }
-
-    function doClaim() {
-      state.claimed = true;
-      updateChips();
-      renderPanel();
-    }
-
-    function renderPanel() {
-      const p = document.getElementById('action-panel');
+    function renderDock() {
+      const d = document.getElementById('action-dock');
       const refund = (state.fixedDeposit - state.bid).toFixed(2);
       if (state.step === 1) {
-        p.innerHTML = `
-          <div class="panel-box">
-            <h3>Private Off-Chain Action</h3>
-            <div class="field-label"><span>Your Hidden Bid Amount</span><strong class="mono">${state.bid.toFixed(2)} BNB</strong></div>
-            <input type="range" min="0.01" max="0.10" step="0.01" value="${state.bid}" oninput="state.bid=parseFloat(this.value);renderPanel();" />
-            <div class="field-label"><span>Local Secret Salt (stored off-chain)</span></div>
-            <div class="mono-box mono">${state.salt}</div>
-            <button class="btn btn-violet" onclick="doCommit()">${state.committed ? 'Commitment Submitted ✓' : 'Submit Sealed Commit (0.10 BNB Fixed)'}</button>
+        d.innerHTML = `
+          <div class="dock-col">
+            <div class="dock-title"><span>Private Sealed Bid</span><span class="mono" style="color:var(--violet-soft)">${state.bid.toFixed(2)} BNB</span></div>
+            <div class="slider-row">
+              <span class="mono" style="font-size:11px;color:var(--muted)">0.01</span>
+              <input type="range" min="0.01" max="0.10" step="0.01" value="${state.bid}" oninput="state.bid=parseFloat(this.value);renderDock();" />
+              <span class="mono" style="font-size:11px;color:var(--muted)">0.10</span>
+            </div>
+            <button class="btn btn-violet" onclick="doCommit()">${state.committed ? 'Commitment Submitted' : 'Submit Sealed Commit (0.10 BNB Fixed)'}</button>
           </div>
-          <div class="panel-box">
-            <h3>What the Blockchain Sees</h3>
-            <div class="mono-box mono" style="color:var(--muted)">
-              deposit = 0.10 BNB (uniform)<br/>
+          <div class="dock-col">
+            <div class="mono-box mono">
               commit  = ${state.hash}<br/>
-              bidSize = [HIDDEN]<br/>
+              bidSize = [HIDDEN ON-CHAIN]<br/>
               routing = ${state.nym ? 'Nym Mixnet SOCKS5' : 'Standard RPC'}
             </div>
-            <div style="font-size:12px;color:var(--muted)">MEV bots and observers cannot infer your real bid (${state.bid.toFixed(2)} BNB) or aggregate demand before the reveal window.</div>
           </div>`;
       } else if (state.step === 2) {
-        p.innerHTML = `
-          <div class="panel-box">
-            <h3>Reveal &amp; Verify Secret Salt</h3>
-            <div class="mono-box mono" style="color:var(--emerald-glow)">keccak256(${state.bid.toFixed(2)} BNB, salt, sender) == commit ✓</div>
-            <div style="font-size:13px;">Surplus Refund: <strong class="mono" style="color:var(--emerald-glow)">+${refund} BNB</strong> returned immediately.</div>
-            <button class="btn btn-emerald" ${!state.committed ? 'disabled' : ''} onclick="doReveal()">${state.revealed ? 'Revealed & Refunded ✓' : 'Reveal Bid & Claim Refund'}</button>
+        d.innerHTML = `
+          <div class="dock-col">
+            <div class="dock-title"><span>Reveal Secret Salt</span><span class="mono" style="color:var(--emerald-soft)">+${refund} BNB refund</span></div>
+            <div class="mono-box mono" style="color:var(--emerald-soft)">keccak256(${state.bid.toFixed(2)} BNB, salt, sender) == commit</div>
+            <button class="btn btn-emerald" ${!state.committed ? 'disabled' : ''} onclick="doReveal()">${state.revealed ? 'Revealed & Refunded' : 'Reveal Bid & Claim Refund'}</button>
           </div>
-          <div class="panel-box">
-            <h3>Settlement Summary</h3>
+          <div class="dock-col">
             <div class="mono-box mono" style="color:var(--muted)">
               Initial Deposit : 0.10 BNB<br/>
               Revealed Bid    : ${state.bid.toFixed(2)} BNB<br/>
-              Refund Settled  : ${refund} BNB
+              Surplus Refund  : ${refund} BNB
             </div>
           </div>`;
       } else if (state.step === 3) {
-        p.innerHTML = `
-          <div class="panel-box">
-            <h3>Launch on Flap Pool (pl-v1)</h3>
-            <div style="font-size:13px;color:var(--muted);">Calls <span class="mono">launchTaxTokenV2()</span> on the Direct Launch Hub and attaches <span class="mono">PrivateShareVaultFactory</span>.</div>
-            <button class="btn btn-emerald" ${!state.revealed ? 'disabled' : ''} onclick="doLaunch()">${state.launched ? 'Flap V2 Pool Deployed ✓' : 'Trigger Direct Launch'}</button>
+        d.innerHTML = `
+          <div class="dock-col">
+            <div class="dock-title"><span>Deploy Flap Pool (pl-v1)</span><span class="mono" style="color:var(--emerald-soft)">Direct Launch</span></div>
+            <div style="font-size:12px;color:var(--muted)">Finalizes the raise, anchors the Merkle root, and deploys <span class="mono">PrivateShareVault</span> via the Hub.</div>
+            <button class="btn btn-emerald" ${!state.revealed ? 'disabled' : ''} onclick="doLaunch()">${state.launched ? 'Flap V2 Pool Deployed' : 'Trigger Direct Launch'}</button>
           </div>
-          <div class="panel-box">
-            <h3>Deployed Contract Preview</h3>
-            <div class="mono-box mono" style="color:var(--emerald-glow)">
+          <div class="dock-col">
+            <div class="mono-box mono" style="color:var(--emerald-soft)">
               Pool V2     : 0x4B2a...98Cd<br/>
               Vault (pl-v1): 0x7E1c...2F41<br/>
               Merkle Root : ${state.merkleRoot}
             </div>
           </div>`;
       } else {
-        p.innerHTML = `
-          <div class="panel-box">
-            <h3>Private Tax Claim (Merkle Proof)</h3>
-            <div class="mono-box mono" style="color:var(--emerald-glow)">
-              Vault Tax Revenue : 1.00 BNB<br/>
-              Your Share (40%)  : 0.40 BNB<br/>
-              Proof Siblings    : [0x9a2c...8b77]
-            </div>
-            <button class="btn btn-violet" ${!state.launched ? 'disabled' : ''} onclick="doClaim()">${state.claimed ? 'Revenue Claimed (0.40 BNB) ✓' : 'Generate Proof & Claim Revenue'}</button>
+        d.innerHTML = `
+          <div class="dock-col">
+            <div class="dock-title"><span>Merkle-Proof Tax Claim</span><span class="mono" style="color:var(--violet-soft)">0.40 BNB (40%)</span></div>
+            <div style="font-size:12px;color:var(--muted)">Balance-delta accounting (<span class="mono">balance - accountedQuote</span>) with zero public holder array on-chain.</div>
+            <button class="btn btn-violet" ${!state.launched ? 'disabled' : ''} onclick="doClaim()">${state.claimed ? 'Revenue Claimed (0.40 BNB)' : 'Generate Proof & Claim Revenue'}</button>
           </div>
-          <div class="panel-box">
-            <h3>Privacy Guarantee</h3>
-            <div style="font-size:12px;color:var(--muted);line-height:1.5;">
-              Instead of storing a public array of contributor wallets inside the vault at launch, <strong style="color:#fff">PrivateShareVault</strong> anchors only the 32-byte Merkle root. Revenue is synced via balance-delta accounting (<span class="mono">balance - accountedQuote</span>) and claimed on demand with a cryptographic proof.
+          <div class="dock-col">
+            <div class="mono-box mono">
+              Vault Tax Pool : 1.00 BNB<br/>
+              Your Share     : 0.40 BNB<br/>
+              Proof Sibling  : [0x9a2c...8b77]
             </div>
           </div>`;
       }
     }
 
-    renderPanel();
+    renderDock();
   </script>
 </body>
 </html>
