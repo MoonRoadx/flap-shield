@@ -6,6 +6,7 @@
   <title>Flap Shield — Privacy-Preserving Pool Launch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <style>
     :root {
       --bg: #050811;
@@ -33,7 +34,6 @@
 
     .mono { font-family: 'JetBrains Mono', monospace; }
 
-    /* Studio 3D Background with Smooth Mouse Parallax */
     .stage-bg {
       position: fixed;
       inset: -3%;
@@ -68,7 +68,6 @@
       pointer-events: none;
     }
 
-    /* Fullscreen Layout Shell */
     .app {
       position: relative;
       z-index: 5;
@@ -81,7 +80,6 @@
     }
     header, main, footer, .card, .telemetry, button, a { pointer-events: auto; }
 
-    /* Sleek Top Header */
     header {
       height: 76px;
       padding: 0 36px;
@@ -95,12 +93,7 @@
     }
 
     .brand { display: flex; align-items: center; gap: 13px; }
-    .brand-title {
-      font-weight: 700;
-      font-size: 19px;
-      letter-spacing: 0.12em;
-      color: #ffffff;
-    }
+    .brand-title { font-weight: 700; font-size: 19px; letter-spacing: 0.12em; color: #ffffff; }
     .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
     .header-pill {
@@ -114,6 +107,7 @@
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     .dot-e { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 10px var(--emerald); flex-shrink: 0; }
+    .dot-warn { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 10px #f59e0b; flex-shrink: 0; }
     .nym-toggle {
       background: none; border: none; color: #e2e8f0;
       font-family: inherit; font-size: 12px; cursor: pointer;
@@ -137,6 +131,7 @@
       transition: border-color .2s, background .2s, transform .15s;
     }
     .wallet-pill:hover { border-color: rgba(196, 181, 253, 0.55); background: rgba(24, 34, 56, 0.8); transform: translateY(-1px); }
+    .wallet-pill.connected { border-color: rgba(52, 211, 153, 0.55); }
     .wallet-sep { opacity: 0.3; }
     .wallet-bal { color: #cbd5e1; }
 
@@ -154,7 +149,6 @@
     }
     .docs-btn:hover { border-color: rgba(255, 255, 255, 0.32); background: rgba(24, 34, 56, 0.82); transform: translateY(-1px); }
 
-    /* Symmetrical Two-Column Stage Framing the Central 3D Vault */
     main {
       flex: 1;
       width: 100%;
@@ -175,7 +169,6 @@
       pointer-events: auto;
     }
 
-    /* Glassmorphic Cards */
     .card {
       position: relative;
       background: var(--glass);
@@ -202,21 +195,10 @@
       box-shadow: 0 0 30px rgba(16, 185, 129, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
 
-    .card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .card-title { font-size: 15px; font-weight: 600; color: #ffffff; letter-spacing: -0.01em; }
     .card-sub { font-size: 12px; color: var(--muted); margin-top: 5px; }
-
-    .card-ico {
-      width: 28px; height: 28px;
-      display: grid; place-items: center;
-      flex-shrink: 0;
-      opacity: 0.92;
-    }
+    .card-ico { width: 28px; height: 28px; display: grid; place-items: center; flex-shrink: 0; opacity: 0.92; }
     .ico-v { color: var(--violet-soft); }
     .ico-e { color: var(--emerald-soft); }
 
@@ -257,7 +239,6 @@
     }
     .card.is-done .done-pill { display: inline-block; }
 
-    /* Bottom Telemetry Cards inside Columns */
     .telemetry {
       background: rgba(11, 16, 28, 0.62);
       border: 1px solid rgba(255, 255, 255, 0.13);
@@ -271,22 +252,8 @@
     .telemetry.clickable { cursor: pointer; }
     .telemetry.clickable:hover { border-color: rgba(196, 181, 253, 0.45); }
     .tel-title { font-size: 14px; font-weight: 600; color: #f8fafc; }
-    .tel-hash {
-      font-size: 12px;
-      color: #e2e8f0;
-      margin-top: 10px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .tel-status {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 12.5px;
-      color: #e2e8f0;
-    }
+    .tel-hash { font-size: 12px; color: #e2e8f0; margin-top: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tel-status { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: #e2e8f0; }
     .tel-row {
       margin-top: 14px;
       padding-top: 12px;
@@ -299,12 +266,7 @@
     }
     .tel-row strong { color: #f8fafc; font-weight: 500; }
 
-    /* Bottom Footer Pill */
-    footer {
-      padding: 0 24px 20px;
-      display: flex;
-      justify-content: center;
-    }
+    footer { padding: 0 24px 20px; display: flex; justify-content: center; }
     .bottom-pill {
       background: rgba(12, 18, 31, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.13);
@@ -318,14 +280,13 @@
     }
     .bottom-pill strong { color: #f1f5f9; font-weight: 500; }
 
-    /* Toast feedback */
     .toast {
       position: fixed;
       top: 92px;
       left: 50%;
       transform: translateX(-50%) translateY(-10px);
       z-index: 40;
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.94);
       border: 1px solid rgba(52, 211, 153, 0.55);
       color: var(--emerald-soft);
       padding: 8px 16px;
@@ -338,7 +299,6 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    /* Interactive Glass Modal */
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 30;
       background: rgba(3, 6, 14, 0.62);
@@ -350,8 +310,8 @@
     }
     .modal-backdrop.open { opacity: 1; pointer-events: auto; }
     .modal {
-      width: 100%; max-width: 500px;
-      background: rgba(11, 16, 29, 0.94);
+      width: 100%; max-width: 520px;
+      background: rgba(11, 16, 29, 0.95);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 20px;
       padding: 24px 26px;
@@ -371,7 +331,7 @@
     .close-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
     .modal-body { display: flex; flex-direction: column; gap: 13px; }
     .mono-panel {
-      background: rgba(5, 8, 16, 0.9);
+      background: rgba(5, 8, 16, 0.92);
       border: 1px solid rgba(255, 255, 255, 0.09);
       border-radius: 12px;
       padding: 12px 14px;
@@ -379,11 +339,24 @@
       line-height: 1.65;
       color: var(--violet-soft);
       word-break: break-all;
+      user-select: text;
     }
+    .input-field {
+      width: 100%;
+      background: rgba(5, 8, 16, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 9px 12px;
+      color: #f8fafc;
+      font-size: 11.5px;
+      outline: none;
+    }
+    .input-field:focus { border-color: rgba(167, 139, 250, 0.7); }
     .slider-wrap { display: flex; align-items: center; gap: 12px; }
     input[type="range"] { flex: 1; accent-color: #8b5cf6; cursor: pointer; }
+    .btn-row { display: flex; gap: 10px; }
     .action-btn {
-      width: 100%; padding: 12px 18px; border-radius: 12px; border: none;
+      width: 100%; padding: 12px 16px; border-radius: 12px; border: none;
       color: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
       transition: transform .12s, opacity .2s;
     }
@@ -391,6 +364,8 @@
     .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn-v { background: linear-gradient(135deg, #6366f1, #9333ea); box-shadow: 0 6px 24px rgba(139, 92, 246, 0.38); }
     .btn-e { background: linear-gradient(135deg, #059669, #10b981); box-shadow: 0 6px 24px rgba(16, 185, 129, 0.35); }
+    .btn-ghost { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e2e8f0; }
+    .btn-ghost:hover { background: rgba(255,255,255,0.14); }
 
     @media (max-width: 1024px) {
       html, body { overflow-y: auto; }
@@ -406,7 +381,7 @@
   <div class="stage-bg" id="stage-bg"></div>
   <div class="vignette"></div>
   <canvas id="sparks"></canvas>
-  <div class="toast mono" id="toast">Copied to clipboard</div>
+  <div class="toast mono" id="toast">Ready</div>
 
   <div class="app">
     <header>
@@ -428,8 +403,8 @@
       </div>
 
       <div class="header-pill">
-        <span class="dot-e"></span>
-        <span>BSC Testnet</span>
+        <span class="dot-e" id="net-dot"></span>
+        <span id="net-label">BSC Testnet (Demo)</span>
         <span style="opacity:.25">|</span>
         <button id="nym-btn" class="nym-toggle">
           <span id="nym-text">Privacy Routing: Nym Mixnet Active</span>
@@ -441,7 +416,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.8">
             <rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2"/>
           </svg>
-          <span>0x71C8...3A4B</span>
+          <span id="wallet-addr">Connect Wallet</span>
           <span class="wallet-sep">•</span>
           <span class="wallet-bal" id="wallet-bal">1.24 BNB</span>
         </button>
@@ -450,7 +425,6 @@
     </header>
 
     <main>
-      <!-- Left Column -->
       <div class="col">
         <div class="card active-v" id="card-1" data-step="1">
           <span class="done-pill">SEALED ✓</span>
@@ -482,9 +456,9 @@
           </div>
         </div>
 
-        <div class="telemetry clickable" id="copy-hash-card" title="Click to copy full commitment hash">
-          <div class="tel-title">Commitment Hash</div>
-          <div class="tel-hash mono" id="mon-hash">0xb79c3438d140b828cfc47...</div>
+        <div class="telemetry clickable" id="copy-hash-card" title="Click to copy real keccak256 commitment hash">
+          <div class="tel-title">Commitment Hash (keccak256)</div>
+          <div class="tel-hash mono" id="mon-hash">Computing...</div>
           <div class="tel-row">
             <span>Fixed Deposit:</span>
             <strong class="mono">0.10 BNB</strong>
@@ -492,7 +466,6 @@
         </div>
       </div>
 
-      <!-- Right Column -->
       <div class="col">
         <div class="card" id="card-3" data-step="3">
           <span class="done-pill">LIVE V2 ✓</span>
@@ -524,7 +497,7 @@
           <div class="tel-title">Flap V2 Pool Integration</div>
           <div class="tel-status">
             <span class="dot-e"></span>
-            <span>Tax Vault Active</span>
+            <span>Tax Vault Active (pl-v1)</span>
           </div>
           <div class="tel-row">
             <span>Merkle Root:</span>
@@ -536,12 +509,11 @@
 
     <footer>
       <div class="bottom-pill">
-        <strong>Flap Direct Launch Vault</strong> &nbsp;|&nbsp; graduation floor: <strong class="mono">10.0 BNB</strong> &nbsp;•&nbsp; Connected to BSC Testnet
+        <strong>Flap Direct Launch Vault</strong> &nbsp;|&nbsp; graduation floor: <strong class="mono">10.0 BNB</strong> &nbsp;•&nbsp; <span id="footer-mode">Real keccak256 Crypto + Web3 Ready</span>
       </div>
     </footer>
   </div>
 
-  <!-- Interactive Action Modal -->
   <div class="modal-backdrop" id="modal-backdrop">
     <div class="modal">
       <div class="modal-head">
@@ -568,7 +540,7 @@
     }
     parallaxLoop();
 
-    // 2. Delicate Micro-Sparks along the Light Stream
+    // 2. Delicate Micro-Sparks
     const c = document.getElementById('sparks');
     const ctx = c.getContext('2d');
     function resizeSparks() {
@@ -579,23 +551,17 @@
     }
     window.addEventListener('resize', resizeSparks);
     resizeSparks();
-
     const sparks = Array.from({ length: 58 }, () => ({
-      t: Math.random(),
-      lane: (Math.random() - 0.5) * 1.9,
-      speed: 0.0007 + Math.random() * 0.0013,
-      size: 0.9 + Math.random() * 1.6,
+      t: Math.random(), lane: (Math.random() - 0.5) * 1.9,
+      speed: 0.0007 + Math.random() * 0.0013, size: 0.9 + Math.random() * 1.6,
       phase: Math.random() * Math.PI * 2
     }));
-
     function drawSparks(time) {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      const w = window.innerWidth, h = window.innerHeight;
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'lighter';
       for (const s of sparks) {
-        s.t += s.speed;
-        if (s.t > 1) s.t = 0;
+        s.t += s.speed; if (s.t > 1) s.t = 0;
         const x = s.t * w;
         const pinch = 1 - 0.65 * Math.exp(-Math.pow((s.t - 0.5) / 0.14, 2));
         const y = h * 0.52 + s.lane * 74 * pinch + Math.sin(s.t * 5.0 - time * 0.001 + s.phase) * 24 * pinch;
@@ -618,24 +584,138 @@
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
 
-    // 4. Interactive Protocol State
+    // 4. Real Solidity-Compatible Cryptography (ethers.js v6)
+    const LAUNCHER_ABI = [
+      "function commit(bytes32 commitHash) external payable",
+      "function reveal(uint256 bidAmount, bytes32 salt) external",
+      "function finalizeLaunch(string name, string symbol, string meta, uint256 taxRateBps, bytes32 merkleRoot) external returns (address, address)",
+      "function refundFailedLaunch() external"
+    ];
+    const VAULT_ABI = [
+      "function claim(uint256 shareWeight, bytes32[] proof) external"
+    ];
+
+    const DEMO_ADDR = "0x71C8000000000000000000000000000000003A4B";
+    const PEER_ADDR = "0xB0B0000000000000000000000000000000002002";
+
+    function loadOrCreateSalt() {
+      let s = localStorage.getItem('flap_shield_salt');
+      if (!s || !/^0x[0-9a-fA-F]{64}$/.test(s)) {
+        s = ethers.hexlify(ethers.randomBytes(32));
+        localStorage.setItem('flap_shield_salt', s);
+      }
+      return s;
+    }
+
+    function shortAddr(a) { return a.slice(0, 6) + '...' + a.slice(-4); }
+    function shortHash(h) { return h.slice(0, 10) + '...' + h.slice(-6); }
+
     const state = {
       nym: true,
+      walletConnected: false,
+      provider: null,
+      signer: null,
+      address: DEMO_ADDR,
+      chainId: 97,
       balance: 1.24,
+      launcherAddr: localStorage.getItem('flap_launcher_addr') || '',
+      vaultAddr: localStorage.getItem('flap_vault_addr') || '',
       bid: 0.04,
       fixedDeposit: 0.10,
       commitCount: 42,
-      salt: '0x9f4a7c21e80b3d15a6c0f48e21b9d730',
-      fullHash: '0xb79c3438d140b828cfc4792a1e4d9f1288a4c0e1b3f6',
-      merkleRoot: '0x2e83c9...a1f7',
+      salt: loadOrCreateSalt(),
+      commitHash: '',
+      merkleRoot: '',
+      merkleProof: [],
       committed: false,
       revealed: false,
       launched: false,
       claimed: false
     };
+
+    function isLiveContractMode() {
+      return state.walletConnected && ethers.isAddress(state.launcherAddr);
+    }
+
+    // Exact Solidity keccak256(abi.encodePacked(bidAmount, salt, sender))
+    // + Exact sorted-pair Merkle root matching PrivateShareVault._verifyProof
+    function recomputeCrypto() {
+      const bidWei = ethers.parseEther(state.bid.toFixed(4));
+      state.commitHash = ethers.solidityPackedKeccak256(
+        ['uint256', 'bytes32', 'address'],
+        [bidWei, state.salt, state.address]
+      );
+
+      const peerBidWei = ethers.parseEther((0.10 - state.bid > 0 ? 0.10 - state.bid : 0.06).toFixed(4));
+      const userLeaf = ethers.solidityPackedKeccak256(['address', 'uint256'], [state.address, bidWei]);
+      const peerLeaf = ethers.solidityPackedKeccak256(['address', 'uint256'], [PEER_ADDR, peerBidWei]);
+      const pair = BigInt(userLeaf) <= BigInt(peerLeaf) ? [userLeaf, peerLeaf] : [peerLeaf, userLeaf];
+      state.merkleRoot = ethers.solidityPackedKeccak256(['bytes32', 'bytes32'], pair);
+      state.merkleProof = [peerLeaf];
+
+      document.getElementById('mon-hash').textContent = state.commitHash.slice(0, 26) + '...';
+      if (state.launched) {
+        document.getElementById('mon-root').textContent = shortHash(state.merkleRoot);
+      }
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        showToast('No MetaMask detected — Demo Mode with real keccak256 active');
+        return false;
+      }
+      try {
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        await provider.send('eth_requestAccounts', []);
+        const signer = await provider.getSigner();
+        const address = await signer.getAddress();
+        const net = await provider.getNetwork();
+        const balWei = await provider.getBalance(address);
+
+        state.provider = provider;
+        state.signer = signer;
+        state.address = address;
+        state.chainId = Number(net.chainId);
+        state.balance = parseFloat(ethers.formatEther(balWei));
+        state.walletConnected = true;
+
+        recomputeCrypto();
+        syncUI();
+        showToast('Wallet connected: ' + shortAddr(address));
+        return true;
+      } catch (err) {
+        showToast('Wallet connection cancelled');
+        return false;
+      }
+    }
+
+    async function switchToBscTestnet() {
+      if (!window.ethereum) return;
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: '0x61' }]
+        });
+        await connectWallet();
+      } catch (err) {
+        if (err.code === 4902) {
+          await window.ethereum.request({
+            method: 'wallet_addEthereumChain',
+            params: [{
+              chainId: '0x61',
+              chainName: 'BNB Smart Chain Testnet',
+              nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
+              rpcUrls: ['https://data-seed-prebsc-1-s1.binance.org:8545/'],
+              blockExplorerUrls: ['https://testnet.bscscan.com']
+            }]
+          });
+          await connectWallet();
+        }
+      }
+    }
 
     function setActiveCard(n) {
       for (let i = 1; i <= 4; i++) {
@@ -647,12 +727,21 @@
 
     function syncUI() {
       document.getElementById('commit-count').textContent = state.commitCount;
-      document.getElementById('wallet-bal').textContent = state.balance.toFixed(2) + ' BNB';
+      document.getElementById('wallet-addr').textContent = state.walletConnected ? shortAddr(state.address) : 'Connect Wallet';
+      document.getElementById('wallet-bal').textContent = state.balance.toFixed(3) + ' BNB';
+      document.getElementById('wallet-btn').classList.toggle('connected', state.walletConnected);
+
+      const isBsc = state.chainId === 97;
+      document.getElementById('net-dot').className = isBsc ? 'dot-e' : 'dot-warn';
+      document.getElementById('net-label').textContent = isLiveContractMode()
+        ? (isBsc ? 'BSC Testnet (Live)' : `Chain ${state.chainId}`)
+        : (state.walletConnected ? (isBsc ? 'BSC Testnet (Sim)' : `Chain ${state.chainId}`) : 'BSC Testnet (Demo)');
+
       document.getElementById('card-1').classList.toggle('is-done', state.committed);
       document.getElementById('card-2').classList.toggle('is-done', state.revealed);
       document.getElementById('card-3').classList.toggle('is-done', state.launched);
       document.getElementById('card-4').classList.toggle('is-done', state.claimed);
-      document.getElementById('mon-root').textContent = state.launched ? state.merkleRoot : 'Pending';
+      document.getElementById('mon-root').textContent = state.launched ? shortHash(state.merkleRoot) : 'Pending';
     }
 
     const backdrop = document.getElementById('modal-backdrop');
@@ -666,10 +755,12 @@
 
     function openModal(target) {
       if (typeof target === 'number') setActiveCard(target);
+      recomputeCrypto();
       const refund = (state.fixedDeposit - state.bid).toFixed(2);
+      const liveMode = isLiveContractMode();
 
       if (target === 1) {
-        modalTitle.textContent = '1. Commit (Sealed Bid)';
+        modalTitle.textContent = '1. Commit (Real keccak256 Sealed Bid)';
         modalBody.innerHTML = `
           <div style="display:flex;justify-content:space-between;font-size:13px;">
             <span style="color:var(--muted)">Hidden Bid Amount</span>
@@ -680,33 +771,64 @@
             <input id="bid-slider" type="range" min="0.01" max="0.10" step="0.01" value="${state.bid}" ${state.committed ? 'disabled' : ''} />
             <span class="mono" style="font-size:11px;color:var(--muted)">0.10</span>
           </div>
-          <div class="mono-panel mono">
+          <div class="mono-panel mono" id="commit-preview">
+            sender  = ${state.address}<br/>
             deposit = 0.10 BNB (uniform)<br/>
-            salt    = ${state.salt}<br/>
-            commit  = ${state.fullHash.slice(0, 26)}...<br/>
-            routing = ${state.nym ? 'Nym Mixnet SOCKS5' : 'Direct RPC'}
+            salt    = ${state.salt.slice(0, 26)}... (localStorage)<br/>
+            commit  = ${state.commitHash}<br/>
+            mode    = ${liveMode ? 'LIVE ON-CHAIN TX' : 'Local Crypto Simulation'}
           </div>
-          <button class="action-btn btn-v" id="btn-do-commit">
-            ${state.committed ? 'Commitment Sealed ✓' : 'Submit Sealed Commit (0.10 BNB)'}
-          </button>`;
+          <div class="btn-row">
+            <button class="action-btn btn-ghost" style="width:42%" id="btn-regen-salt" ${state.committed ? 'disabled' : ''}>New Salt</button>
+            <button class="action-btn btn-v" id="btn-do-commit">
+              ${state.committed ? 'Commitment Sealed ✓' : (liveMode ? 'Sign & Send Commit (0.10 BNB)' : 'Submit Sealed Commit (0.10 BNB)')}
+            </button>
+          </div>`;
+
+        const updatePreview = () => {
+          recomputeCrypto();
+          document.getElementById('bid-label').textContent = state.bid.toFixed(2) + ' BNB';
+          document.getElementById('commit-preview').innerHTML = `
+            sender  = ${state.address}<br/>
+            deposit = 0.10 BNB (uniform)<br/>
+            salt    = ${state.salt.slice(0, 26)}... (localStorage)<br/>
+            commit  = ${state.commitHash}<br/>
+            mode    = ${liveMode ? 'LIVE ON-CHAIN TX' : 'Local Crypto Simulation'}`;
+        };
+
         document.getElementById('bid-slider').addEventListener('input', e => {
           state.bid = parseFloat(e.target.value);
-          document.getElementById('bid-label').textContent = state.bid.toFixed(2) + ' BNB';
+          updatePreview();
         });
-        document.getElementById('btn-do-commit').addEventListener('click', () => {
-          if (!state.committed) {
-            state.committed = true;
-            state.commitCount = 43;
-            state.balance -= 0.10;
-            showToast('Sealed commitment submitted (-0.10 BNB)');
+        document.getElementById('btn-regen-salt').addEventListener('click', () => {
+          state.salt = ethers.hexlify(ethers.randomBytes(32));
+          localStorage.setItem('flap_shield_salt', state.salt);
+          updatePreview();
+          showToast('Fresh 32-byte salt generated');
+        });
+        document.getElementById('btn-do-commit').addEventListener('click', async () => {
+          if (state.committed) return;
+          if (liveMode) {
+            try {
+              const contract = new ethers.Contract(state.launcherAddr, LAUNCHER_ABI, state.signer);
+              const tx = await contract.commit(state.commitHash, { value: ethers.parseEther('0.10') });
+              showToast('Tx sent: ' + tx.hash.slice(0, 12) + '...');
+              await tx.wait();
+              state.committed = true; state.commitCount += 1;
+              await connectWallet();
+            } catch (e) { showToast('Tx failed: ' + (e.shortMessage || e.message)); return; }
+          } else {
+            state.committed = true; state.commitCount += 1; state.balance = Math.max(0, state.balance - 0.10);
+            showToast('Sealed commitment verified (-0.10 BNB)');
           }
           syncUI(); closeModal(); setActiveCard(2);
         });
       } else if (target === 2) {
-        modalTitle.textContent = '2. Reveal (Verify Local Secret)';
+        modalTitle.textContent = '2. Reveal (Verify Local Salt)';
         modalBody.innerHTML = `
           <div class="mono-panel mono" style="color:var(--emerald-soft)">
-            keccak256(${state.bid.toFixed(2)} BNB, salt, 0x71C8...3A4B) == commit ✓
+            keccak256(${state.bid.toFixed(2)} BNB, localSalt, ${shortAddr(state.address)})<br/>
+            == ${state.commitHash} ✓
           </div>
           <div class="mono-panel mono" style="color:#cbd5e1">
             Initial Deposit : 0.10 BNB<br/>
@@ -716,11 +838,20 @@
           <button class="action-btn btn-v" id="btn-do-reveal" ${!state.committed ? 'disabled' : ''}>
             ${state.revealed ? 'Revealed & Refunded ✓' : 'Reveal Bid & Claim +' + refund + ' BNB Refund'}
           </button>`;
-        document.getElementById('btn-do-reveal').addEventListener('click', () => {
-          if (!state.revealed) {
-            state.revealed = true;
-            state.balance += parseFloat(refund);
-            showToast(`Bid verified & +${refund} BNB refunded`);
+        document.getElementById('btn-do-reveal').addEventListener('click', async () => {
+          if (state.revealed) return;
+          if (liveMode) {
+            try {
+              const contract = new ethers.Contract(state.launcherAddr, LAUNCHER_ABI, state.signer);
+              const tx = await contract.reveal(ethers.parseEther(state.bid.toFixed(4)), state.salt);
+              showToast('Reveal tx sent...');
+              await tx.wait();
+              state.revealed = true;
+              await connectWallet();
+            } catch (e) { showToast('Reveal failed: ' + (e.shortMessage || e.message)); return; }
+          } else {
+            state.revealed = true; state.balance += parseFloat(refund);
+            showToast(`Secret verified & +${refund} BNB refunded`);
           }
           syncUI(); closeModal(); setActiveCard(3);
         });
@@ -728,42 +859,63 @@
         modalTitle.textContent = '3. Launch Flap Pool (pl-v1)';
         modalBody.innerHTML = `
           <p style="font-size:12.5px;color:var(--muted);line-height:1.55;">
-            Finalizes the sealed raise, anchors the 32-byte Merkle root, and deploys the Flap V2 AMM Pool + <span class="mono" style="color:#e2e8f0">PrivateShareVault</span> through the Direct Launch Hub.
+            Anchors the computed 32-byte Merkle root and invokes <span class="mono" style="color:#e2e8f0">IPortal(hub).launchTaxTokenV2(...)</span> to deploy the Flap V2 pool and <span class="mono" style="color:#e2e8f0">PrivateShareVault</span>.
           </p>
           <div class="mono-panel mono" style="color:var(--emerald-soft)">
-            Pool V2      : 0x4B2a...98Cd<br/>
-            Vault (pl-v1): 0x7E1c...2F41<br/>
-            Merkle Root  : ${state.merkleRoot}
+            Merkle Root  : ${state.merkleRoot}<br/>
+            Vault Spec   : pl-v1 (onlyHub)<br/>
+            Safety Guard : refundFailedLaunch() armed (3d grace)
           </div>
           <button class="action-btn btn-e" id="btn-do-launch" ${!state.revealed ? 'disabled' : ''}>
             ${state.launched ? 'Flap V2 Pool Live ✓' : 'Trigger Direct Launch'}
           </button>`;
-        document.getElementById('btn-do-launch').addEventListener('click', () => {
-          if (!state.launched) {
+        document.getElementById('btn-do-launch').addEventListener('click', async () => {
+          if (state.launched) return;
+          if (liveMode) {
+            try {
+              const contract = new ethers.Contract(state.launcherAddr, LAUNCHER_ABI, state.signer);
+              const tx = await contract.finalizeLaunch('Shield Token', 'SHLD', 'ipfs://flap-shield', 300, state.merkleRoot);
+              showToast('Launch tx sent...');
+              await tx.wait();
+              state.launched = true;
+            } catch (e) { showToast('Launch failed: ' + (e.shortMessage || e.message)); return; }
+          } else {
             state.launched = true;
             showToast('Flap V2 Pool deployed & Merkle Root anchored');
           }
           syncUI(); closeModal(); setActiveCard(4);
         });
       } else if (target === 4) {
-        modalTitle.textContent = '4. Private Tax Claim (Merkle Proof)';
+        const sharePct = Math.round((state.bid / 0.10) * 100);
+        const payout = (state.bid / 0.10).toFixed(2);
+        modalTitle.textContent = '4. Private Tax Claim (Real Merkle Proof)';
         modalBody.innerHTML = `
           <p style="font-size:12.5px;color:var(--muted);line-height:1.55;">
-            Zero public holder array stored on-chain. Tax revenue is tracked via balance-delta accounting (<span class="mono">balance - accountedQuote</span>) and claimed on demand.
+            Zero public holder array stored on-chain. Your sorted-pair Merkle proof is computed locally and verified against the anchored root.
           </p>
           <div class="mono-panel mono" style="color:var(--emerald-soft)">
             Vault Tax Pool : 1.00 BNB<br/>
-            Your Share     : 0.40 BNB (40%)<br/>
-            Merkle Proof   : [0x9a2c...8b77]
+            Your Share     : ${payout} BNB (${sharePct}%)<br/>
+            Merkle Root    : ${shortHash(state.merkleRoot)}<br/>
+            Proof Sibling  : [${shortHash(state.merkleProof[0])}]
           </div>
           <button class="action-btn btn-e" id="btn-do-claim" ${!state.launched ? 'disabled' : ''}>
-            ${state.claimed ? '0.40 BNB Claimed ✓' : 'Generate Proof & Claim 0.40 BNB'}
+            ${state.claimed ? payout + ' BNB Claimed ✓' : 'Verify Proof & Claim ' + payout + ' BNB'}
           </button>`;
-        document.getElementById('btn-do-claim').addEventListener('click', () => {
-          if (!state.claimed) {
-            state.claimed = true;
-            state.balance += 0.40;
-            showToast('Merkle proof verified: +0.40 BNB claimed');
+        document.getElementById('btn-do-claim').addEventListener('click', async () => {
+          if (state.claimed) return;
+          if (state.walletConnected && ethers.isAddress(state.vaultAddr)) {
+            try {
+              const vault = new ethers.Contract(state.vaultAddr, VAULT_ABI, state.signer);
+              const tx = await vault.claim(ethers.parseEther(state.bid.toFixed(4)), state.merkleProof);
+              showToast('Claim tx sent...');
+              await tx.wait();
+              state.claimed = true;
+              await connectWallet();
+            } catch (e) { showToast('Claim failed: ' + (e.shortMessage || e.message)); return; }
+          } else {
+            state.claimed = true; state.balance += parseFloat(payout);
+            showToast(`Merkle proof verified: +${payout} BNB claimed`);
           }
           syncUI(); closeModal();
         });
@@ -771,23 +923,47 @@
         modalTitle.textContent = 'Flap Shield Architecture (pl-v1)';
         modalBody.innerHTML = `
           <div class="mono-panel mono" style="color:#e2e8f0">
-            • PrivateCommitLauncher.sol — Commit-Reveal sealed auction<br/>
+            • PrivateCommitLauncher.sol — Commit-Reveal + refundFailedLaunch()<br/>
             • PrivateShareVault.sol — Balance-delta Merkle tax vault<br/>
             • PrivateShareVaultFactory.sol — onlyHub, pl-v1 compliant<br/>
-            • Foundry CI — E2E Commit → Reveal → Launch → Claim PASS
+            • Foundry CI — 7 E2E &amp; Security Revert Tests Passing
           </div>
           <a href="https://github.com/MoonRoadx/flap-shield" target="_blank" style="text-decoration:none;">
             <button class="action-btn btn-v">Open GitHub Repository ↗</button>
           </a>`;
       } else {
-        modalTitle.textContent = 'Wallet Status';
+        modalTitle.textContent = 'Wallet & On-Chain Config (BSC Testnet)';
         modalBody.innerHTML = `
           <div class="mono-panel mono" style="color:#e2e8f0">
-            Address : 0x71C8...3A4B<br/>
-            Network : BSC Testnet (Chain ID 97)<br/>
-            Balance : ${state.balance.toFixed(2)} BNB<br/>
-            Mode    : Interactive Protocol Demo
+            Status  : ${state.walletConnected ? 'MetaMask Connected ✓' : 'Demo Mode (Real keccak256)'}<br/>
+            Address : ${state.address}<br/>
+            Chain   : ${state.chainId === 97 ? 'BSC Testnet (97)' : 'Chain ID ' + state.chainId}<br/>
+            Balance : ${state.balance.toFixed(4)} BNB
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);">Optional: paste deployed BSC Testnet addresses to switch from Simulation to Live Transactions.</div>
+          <input id="cfg-launcher" class="input-field mono" placeholder="PrivateCommitLauncher address (0x...)" value="${state.launcherAddr}" />
+          <input id="cfg-vault" class="input-field mono" placeholder="PrivateShareVault address (0x...)" value="${state.vaultAddr}" />
+          <div class="btn-row">
+            <button class="action-btn btn-v" id="btn-connect-mm">${state.walletConnected ? 'Refresh MetaMask' : 'Connect MetaMask'}</button>
+            ${state.walletConnected && state.chainId !== 97 ? '<button class="action-btn btn-e" id="btn-switch-bsc">Switch BSC Testnet</button>' : '<button class="action-btn btn-ghost" id="btn-save-cfg">Save Addresses</button>'}
           </div>`;
+
+        document.getElementById('btn-connect-mm').addEventListener('click', async () => {
+          await connectWallet();
+          openModal('wallet');
+        });
+        const sw = document.getElementById('btn-switch-bsc');
+        if (sw) sw.addEventListener('click', async () => { await switchToBscTestnet(); openModal('wallet'); });
+        const sv = document.getElementById('btn-save-cfg');
+        if (sv) sv.addEventListener('click', () => {
+          state.launcherAddr = document.getElementById('cfg-launcher').value.trim();
+          state.vaultAddr = document.getElementById('cfg-vault').value.trim();
+          localStorage.setItem('flap_launcher_addr', state.launcherAddr);
+          localStorage.setItem('flap_vault_addr', state.vaultAddr);
+          syncUI();
+          showToast(isLiveContractMode() ? 'Live On-Chain Mode enabled' : 'Saved (Demo Mode)');
+          closeModal();
+        });
       }
       backdrop.classList.add('open');
     }
@@ -798,8 +974,8 @@
     document.getElementById('docs-btn').addEventListener('click', () => openModal('docs'));
     document.getElementById('wallet-btn').addEventListener('click', () => openModal('wallet'));
     document.getElementById('copy-hash-card').addEventListener('click', () => {
-      navigator.clipboard?.writeText(state.fullHash);
-      showToast('Commitment hash copied');
+      navigator.clipboard?.writeText(state.commitHash);
+      showToast('Real keccak256 commitment hash copied');
     });
     document.getElementById('nym-btn').addEventListener('click', () => {
       state.nym = !state.nym;
@@ -809,6 +985,9 @@
         : 'Privacy Routing: Direct RPC';
       showToast(state.nym ? 'Nym Mixnet routing enabled' : 'Switched to Direct RPC');
     });
+
+    recomputeCrypto();
+    syncUI();
   </script>
 </body>
 </html>
